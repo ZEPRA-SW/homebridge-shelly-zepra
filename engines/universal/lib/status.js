@@ -1,10 +1,15 @@
 'use strict';
 const fs=require('node:fs/promises'),path=require('node:path');
 const {WEATHER_METRICS}=require('./bthome-weather');
-const READING_METRICS=['AnalogValue','On','Brightness','CurrentTemperature','TargetTemperature','CurrentRelativeHumidity','CurrentAmbientLightLevel','BatteryLevel','MotionDetected','ContactSensorState','TargetHeatingCoolingState',...WEATHER_METRICS];
-const values=(reading,active)=>active?Object.fromEntries(READING_METRICS.filter(key=>Number.isFinite(reading.values?.[key])||typeof reading.values?.[key]==='boolean').map(key=>[key,reading.values[key]])):{};
-const metadata=reading=>({...((Number.isFinite(reading.observedAt)&&reading.observedAt>0)?{observedAt:reading.observedAt}:{}),...(['%','V','km/h','°','hPa','°C','mm',''].includes(reading.unit)?{unit:reading.unit}:{}),...(WEATHER_METRICS.includes(reading.metric)?{metric:reading.metric}:{})});
-const sanitizeBthome=(bthome,online)=>bthome.map(b=>({id:b.id,name:b.name,deviceComponent:b.deviceComponent,fault:!online||b.fault===true,readings:(b.readings||[]).map(r=>({component:r.component,name:r.name,type:r.type,...metadata(r),fault:!online||b.fault===true||r.fault===true,values:values(r,online&&!b.fault&&!r.fault)}))}));
+const READING_METRICS=['AnalogValue','On','Brightness','CurrentTemperature','TargetTemperature','CurrentRelativeHumidity','CurrentAmbientLightLevel','BatteryLevel','MotionDetected','ContactSensorState','TargetHeatingCoolingState','LightLevel',...WEATHER_METRICS];
+const validLightLevel=value=>Number.isInteger(value)&&value>=0&&value<=2;
+const isLightLevel=reading=>reading.type==='lightLevel'||reading.metric==='LightLevel';
+const values=(reading,active)=>active?Object.fromEntries((isLightLevel(reading)?['LightLevel']:READING_METRICS).filter(key=>key==='LightLevel'?validLightLevel(reading.values?.[key]):Number.isFinite(reading.values?.[key])||typeof reading.values?.[key]==='boolean').map(key=>[key,reading.values[key]])):{};
+const metadata=reading=>({...((Number.isFinite(reading.observedAt)&&reading.observedAt>0)?{observedAt:reading.observedAt}:{}),...(isLightLevel(reading)?{metric:'LightLevel',unit:''}:{...(['%','V','km/h','°','hPa','°C','mm',''].includes(reading.unit)?{unit:reading.unit}:{}),...(WEATHER_METRICS.includes(reading.metric)?{metric:reading.metric}:{})})});
+const sanitizeBthome=(bthome,online)=>bthome.map(b=>({id:b.id,name:b.name,deviceComponent:b.deviceComponent,fault:!online||b.fault===true,readings:(b.readings||[]).map(r=>{
+  const fault=!online||b.fault===true||r.fault===true||(isLightLevel(r)&&!validLightLevel(r.values?.LightLevel));
+  return {component:r.component,name:r.name,type:r.type,...metadata(r),fault,values:values(r,!fault)};
+})}));
 const FILE='shelly-universal-status.json';
 const target=d=>JSON.stringify([d.id,d.connection==='cloud'?'cloud:'+d.cloudServer:d.host,String((d.connection==='cloud'?d.cloudDeviceId:d.shellyDeviceId)||'').toLowerCase().replace(/:/g,'').slice(-12)]);
 class StatusStore {

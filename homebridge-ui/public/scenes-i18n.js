@@ -2,6 +2,13 @@
 // Stable German source keys also translate saved protocol messages without altering storage.
 (function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory(require('./i18n'));else factory(root.ZepraI18n);})(typeof window==='object'?window:globalThis,I=>{
  const rows=[
+ ["Helligkeitsstufe", "Light level", "Niveau de luminosité", "Nivel de luminosidad"],
+ ["Helligkeitsstufe wählen", "Choose light level", "Choisir le niveau de luminosité", "Elegir nivel de luminosidad"],
+ ["Dunkel", "Dark", "Sombre", "Oscuro"],
+ ["Dämmerung", "Twilight", "Crépuscule", "Crepúsculo"],
+ ["Hell", "Bright", "Clair", "Claro"],
+ ["Scene: Helligkeitsstufe benötigt einen eingerichteten BTHome-Sensor.", "Scene: light level requires a configured BTHome sensor.", "Scene : le niveau de luminosité nécessite un capteur BTHome configuré.", "Scene: el nivel de luminosidad requiere un sensor BTHome configurado."],
+ ["Scene: Helligkeitsstufe benötigt Dunkel, Dämmerung oder Hell und einen Gleich-/Ungleich-Vergleich ohne Hysterese.", "Scene: light level requires Dark, Twilight or Bright and an equal/not-equal comparison without hysteresis.", "Scene : le niveau de luminosité nécessite Sombre, Crépuscule ou Clair et une comparaison égal/différent sans hystérésis.", "Scene: el nivel de luminosidad requiere Oscuro, Crepúsculo o Claro y una comparación igual/distinto sin histéresis."],
  ["Windgeschwindigkeit", "Wind speed", "Vitesse du vent", "Velocidad del viento"],
  ["Böen", "Wind gusts", "Rafales", "Ráfagas"],
  ["Windrichtung", "Wind direction", "Direction du vent", "Dirección del viento"],

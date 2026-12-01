@@ -37,7 +37,7 @@ class RebootSchedule {
     if (this.stopped || group.some(d => d.controller.disposed)) return 'Plugin wurde beendet.';
     if (group.some(d => d.controller.windAlarm)) return 'Windalarm aktiv.';
     if (group.some(d => d.controller.recovering || d.controller.recoveryFailed)) return 'Windalarm-Rückfahrt oder Rückfahrtsperre aktiv.';
-    if (group.some(d => d.controller.submitting || d.controller.heightTarget || d.controller.waitingSlat ||
+    if (group.some(d => d.controller.submitting || d.controller.heightTarget || d.controller.waitingSlat || d.controller.waitingMove ||
       Object.keys(d.controller.pending || {}).length)) return 'Fahrt oder Fahrbefehl ausstehend.';
     return null;
   }
@@ -94,7 +94,9 @@ class RebootSchedule {
           await Promise.all(tails);
           let reason = this.blocked(group);
           if (reason) { this.notice(key, owner, 'Neustart verschoben: ' + reason); continue; }
-          const status = await owner.client.call('Shelly.GetStatus');
+          const maintenance = owner.maintenanceClient ?? owner.client;
+          const status = await (typeof maintenance.readMaintenanceStatus === 'function'
+            ? maintenance.readMaintenanceStatus() : maintenance.call('Shelly.GetStatus'));
           const covers = Object.entries(status || {}).filter(([name]) => /^cover:\d+$/.test(name));
           if (!covers.length || group.some(d => !status?.['cover:' + (d.config.coverId ?? 0)]) ||
               covers.some(([, s]) => !['stopped', 'open', 'closed'].includes(s?.state))) {
@@ -102,7 +104,7 @@ class RebootSchedule {
             continue;
           }
           // The client checks identity, then rechecks this guard immediately before sending.
-          await owner.client.call('Shelly.Reboot', { delay_ms: 1000 }, () => {
+          await maintenance.call('Shelly.Reboot', { delay_ms: 1000 }, () => {
             if (this.blocked(group)) return false;
             const day = localTime(this.clock(), this.timeZone).day;
             for (const d of group) this.save(d, { lastDay: day });

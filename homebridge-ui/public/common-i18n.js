@@ -242,5 +242,33 @@
     "Für die Sonnenautomatik bitte die eigenen gültigen Geokoordinaten eingeben.": "Introduzca las coordenadas válidas de su instalación antes de activar la automatización solar."
   }
 };
+ Object.assign(catalogs.de,{
+  "Zeitlimit für lokale Leseabfragen (Sekunden)": "Zeitlimit für lokale Leseabfragen (Sekunden)",
+  "Wartezeit für lokale HTTP- und WebSocket-Leseabfragen. Schreibbefehle, Matter und Cloud bleiben unverändert. Nach Änderungen die Child-Bridge neu starten.": "Wartezeit für lokale HTTP- und WebSocket-Leseabfragen. Schreibbefehle, Matter und Cloud bleiben unverändert. Nach Änderungen die Child-Bridge neu starten.",
+  "Das Zeitlimit für lokale Leseabfragen muss eine ganze Zahl zwischen 8 und 60 Sekunden sein.": "Das Zeitlimit für lokale Leseabfragen muss eine ganze Zahl zwischen 8 und 60 Sekunden sein.",
+  "RPC read timeout": "Zeitlimit der RPC-Leseabfrage überschritten",
+  "Connection lost during RPC read": "Verbindung während der RPC-Leseabfrage verloren"
+});
+ Object.assign(catalogs.en,{
+  "Zeitlimit für lokale Leseabfragen (Sekunden)": "Local read timeout (seconds)",
+  "Wartezeit für lokale HTTP- und WebSocket-Leseabfragen. Schreibbefehle, Matter und Cloud bleiben unverändert. Nach Änderungen die Child-Bridge neu starten.": "Time allowed for local HTTP and WebSocket reads. Write commands, Matter and cloud are unchanged. Restart the child bridge after changes.",
+  "Das Zeitlimit für lokale Leseabfragen muss eine ganze Zahl zwischen 8 und 60 Sekunden sein.": "The local read timeout must be a whole number between 8 and 60 seconds.",
+  "RPC read timeout": "RPC read timeout",
+  "Connection lost during RPC read": "Connection lost during RPC read"
+});
+ Object.assign(catalogs.fr,{
+  "Zeitlimit für lokale Leseabfragen (Sekunden)": "Délai des lectures locales (secondes)",
+  "Wartezeit für lokale HTTP- und WebSocket-Leseabfragen. Schreibbefehle, Matter und Cloud bleiben unverändert. Nach Änderungen die Child-Bridge neu starten.": "Délai accordé aux lectures HTTP et WebSocket locales. Les commandes d’écriture, Matter et le cloud restent inchangés. Redémarrez le pont secondaire après toute modification.",
+  "Das Zeitlimit für lokale Leseabfragen muss eine ganze Zahl zwischen 8 und 60 Sekunden sein.": "Le délai des lectures locales doit être un nombre entier compris entre 8 et 60 secondes.",
+  "RPC read timeout": "Délai de lecture RPC dépassé",
+  "Connection lost during RPC read": "Connexion perdue pendant la lecture RPC"
+});
+ Object.assign(catalogs.es,{
+  "Zeitlimit für lokale Leseabfragen (Sekunden)": "Tiempo límite de lecturas locales (segundos)",
+  "Wartezeit für lokale HTTP- und WebSocket-Leseabfragen. Schreibbefehle, Matter und Cloud bleiben unverändert. Nach Änderungen die Child-Bridge neu starten.": "Tiempo de espera para lecturas HTTP y WebSocket locales. Los comandos de escritura, Matter y la nube no cambian. Reinicie el puente secundario tras realizar cambios.",
+  "Das Zeitlimit für lokale Leseabfragen muss eine ganze Zahl zwischen 8 und 60 Sekunden sein.": "El tiempo límite de lecturas locales debe ser un número entero entre 8 y 60 segundos.",
+  "RPC read timeout": "Tiempo de lectura RPC agotado",
+  "Connection lost during RPC read": "Conexión perdida durante la lectura RPC"
+});
  I.register('common',catalogs);return catalogs;
 });

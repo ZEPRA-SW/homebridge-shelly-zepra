@@ -35,6 +35,7 @@
     if (valid) homebridge.enableSaveButton();
     else homebridge.disableSaveButton();
     homebridge.updatePluginConfig(blocks).catch(() => message('Einstellungen konnten nicht übernommen werden. Bitte erneut versuchen.'));
+    paintSettingsConnections();
   }
   function renderFields(container, definitions, object, prefix = [], required = [], header) {
     for (const [key, definition] of Object.entries(definitions)) {
@@ -45,7 +46,9 @@
         if (cloud && ['host', 'shellyDeviceId', 'password', 'dailyReboot'].includes(key)) continue;
         if (!cloud && ['cloudServer', 'cloudKey', 'cloudDeviceId'].includes(key)) continue;
       }
-      if (roller && ['separateSlatControl', 'slatName', 'windProtection'].includes(key)) continue;
+      if (roller && ['separateSlatControl', 'slatName', 'preserveSlatPosition', 'windProtection'].includes(key)) continue;
+      if (key === 'preserveSlatPosition' && object.transport === 'matter' &&
+          parent.ZepraConnections?.hasSlatPosition(object) !== true) continue;
       if (roller && prefix[0] === 'sunAutomation' &&
           ['slatWidth', 'slatSpacing', 'slatMargin', 'slatStep', 'endSlatPosition'].includes(key)) continue;
       const path = [...prefix, key];
@@ -63,7 +66,7 @@
         ? ['leftAngle', 'rightAngle'].includes(key) ? object.sunAutomation?.halfAngle :
           ['startOffsetMinutes', 'endOffsetMinutes'].includes(key) && object.sunAutomation?.delaySeconds !== undefined
             ? object.sunAutomation.delaySeconds / 60 : undefined : undefined;
-      const shown = value ?? legacy ?? definition.default;
+      const shown = value ?? legacy ?? (key === 'preserveSlatPosition' ? object.transport !== 'matter' : definition.default);
       const field = el('div', 'field' + (definition.type === 'boolean' ? ' check' : ''));
       if (prefix[0] === 'sunAutomation' && ['leftAngle', 'rightAngle'].includes(key)) {
         field.classList.add(key === 'leftAngle' ? 'solar-side-left' : 'solar-side-right');
@@ -108,6 +111,7 @@
         if (key === 'id' && header) header.textContent = next || t('Neue ID');
         if (key === 'connection') {
           if (next === 'cloud' && object.dailyReboot) object.dailyReboot.enabled = false;
+          if (next === 'cloud') for (const field of ['transport','matterEndpoint','matterLiftOnly']) delete object[field];
           renderSettings(object);
         }
         if (key === 'language') { applyLanguage(); renderSettings(); }
@@ -273,12 +277,14 @@
     root.replaceChildren();
     const definitions = schema.schema.properties.devices.items.properties;
     const order = ['id', 'deviceType', 'name', 'homekitEnabled', 'connection', 'cloudServer', 'cloudKey', 'cloudDeviceId', 'host', 'shellyDeviceId', 'coverId', 'password', 'separateSlatControl',
-      'slatName', 'windProtection', 'positionWaitTimeout', 'positionTolerance', 'sunAutomation'];
+      'slatName', 'preserveSlatPosition', 'windProtection', 'positionWaitTimeout', 'positionTolerance', 'sunAutomation'];
     const ordered = Object.fromEntries([...order, ...Object.keys(definitions).filter(k => !order.includes(k))]
+      .filter(k => !['transport','matterEndpoint','matterLiftOnly'].includes(k))
       .filter(k => definitions[k]).map(k => [k, definitions[k]]));
     for (const device of cfg.devices || []) {
       const details = el('details', 'device-settings');
       details.dataset.deviceId = device.id;
+      details.shellyDevice = device;
       const summary = el('summary');
       const heading = el('span', 'device-id', device.id || 'Neue ID', !!device.id);
       const copy = el('button', 'copy-device', '⧉', true);
@@ -289,15 +295,26 @@
         event.preventDefault();
         event.stopPropagation();
         const clone = window.RaffstoreDeviceCopy.cloneDevice(device, cfg.devices, t('Kopie'));
+        for (const key of ['transport','matterEndpoint','matterLiftOnly']) delete clone[key];
         cfg.devices.splice(cfg.devices.indexOf(device) + 1, 0, clone);
         renderSettings(clone);
         changed();
       });
       const actions = el('span', 'device-actions');
+      const connections = homebridge.zepraSharedSettings ? parent.ZepraConnections : undefined;
+      let updateTransport;
+      if (connections) {
+        summary.classList.add('with-connection-indicators');
+        updateTransport = connections.transportBadge(actions, device, cfg.language);
+      }
       actions.append(sortControls(device.id, device.name || device.id, details, root), copy);
       summary.append(heading, actions);
       details.open = device === keepOpen;
       details.append(summary);
+      connections?.fieldset(details,device,'shading',undefined,cfg.language,()=>{
+        updateTransport();
+        changed();
+      },()=>renderSettings(device));
       const fields = el('div', 'fields');
       renderFields(fields, ordered, device, [], ['id', 'name', ...(device.connection === 'cloud' ? ['cloudServer', 'cloudKey', 'cloudDeviceId'] : ['host', 'shellyDeviceId'])], heading);
       details.append(fields);
@@ -311,6 +328,37 @@
       });
       details.append(remove);
       root.append(details);
+    }
+    paintSettingsConnections();
+  }
+
+  let settingsConnections = new Map(), loadingSettingsConnections = false;
+  const connectionKey = device => JSON.stringify([device.id, device.connection, device.transport,
+    device.host, device.shellyDeviceId, device.cloudServer, device.cloudDeviceId]);
+
+  function paintSettingsConnections() {
+    if (!homebridge.zepraSharedSettings || !parent.ZepraConnections) return;
+    for (const card of $('settings-devices').children) {
+      const indicator = card.querySelector('summary .configured-transport');
+      if (!indicator || !card.shellyDevice) continue;
+      parent.ZepraConnections.settingsStatus(indicator, settingsConnections.get(connectionKey(card.shellyDevice)), configuration().language);
+    }
+  }
+
+  async function refreshSettingsConnections() {
+    if (!ready || tab !== 'settings' || loadingSettingsConnections ||
+        !homebridge.zepraSharedSettings || !parent.ZepraConnections) return;
+    loadingSettingsConnections = true;
+    const devices = configuration().devices.map(device => ({...device, area:'shading'}));
+    const keys = new Map(devices.map(device => [device.id, connectionKey(device)]));
+    try {
+      // Read the same local status snapshot as the connection monitor.
+      const rows = await parent.ZepraConnections.readRows(devices);
+      settingsConnections = new Map(rows.map(row => [keys.get(row.id), row.status]));
+    } catch { settingsConnections = new Map(); }
+    finally {
+      loadingSettingsConnections = false;
+      paintSettingsConnections();
     }
   }
   const time = (stamp, zone) => new Intl.DateTimeFormat(window.RaffstoreI18n.locale(configuration()?.language), { timeZone: zone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(stamp));
@@ -526,6 +574,7 @@
       $(name + '-panel').hidden = name !== next;
     }
     if (next === 'overview') refresh();
+    else void refreshSettingsConnections();
   }
   const staticTexts = new Map(), staticAttributes = new Map();
   function applyLanguage() {
@@ -570,7 +619,11 @@
       });
       if (!validConfig()) homebridge.disableSaveButton();
       await refresh();
-      setInterval(() => { if (!document.hidden) refresh(); }, 10000);
+      setInterval(() => {
+        if (document.hidden) return;
+        if (tab === 'overview') void refresh();
+        else void refreshSettingsConnections();
+      }, 10000);
     } catch (error) {
       message('Eigene Oberfläche konnte nicht geladen werden: ' + error.message);
       homebridge.showSchemaForm();

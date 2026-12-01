@@ -36,6 +36,15 @@
         "default": 10,
         "description": "Regelmäßige Statusabfrage. Bei vielen Geräten zunächst 10–30 Sekunden wählen."
       },
+      "localReadTimeoutSeconds": {
+        "title": "Zeitlimit für lokale Leseabfragen (Sekunden)",
+        "type": "number",
+        "minimum": 8,
+        "maximum": 60,
+        "multipleOf": 1,
+        "default": 15,
+        "description": "Wartezeit für lokale HTTP- und WebSocket-Leseabfragen. Schreibbefehle, Matter und Cloud bleiben unverändert. Nach Änderungen die Child-Bridge neu starten."
+      },
       "devices": {
         "title": "Manuell eingerichtete Shellys",
         "type": "array",
@@ -68,6 +77,23 @@
               "type": "string",
               "minLength": 1,
               "description": "MAC/12-stellige Kennung oder vollständige Shelly-ID. Muss zur Hardware an der IP passen."
+            },
+            "transport": {
+              "title": "Verbindungsweg",
+              "type": "string",
+              "enum": ["http", "websocket", "matter"],
+              "default": "http"
+            },
+            "matterEndpoint": {
+              "title": "Matter-Kanal",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 65535
+            },
+            "matterComponent": {
+              "title": "Lokale Matter-Komponente",
+              "type": "string",
+              "pattern": "^switch:[0-9]+$"
             },
             "generation": {
               "title": "API-Generation",
@@ -289,6 +315,7 @@
                     "enum": [
                       "blu-ht",
                       "blu-motion",
+                      "blu-motion-zb",
                       "blu-doorwindow",
                       "blu-button",
                       "bthome",
@@ -297,6 +324,7 @@
                     "enumNames": [
                       "Shelly BLU H&T",
                       "Shelly BLU Motion",
+                      "Shelly BLU Motion ZB",
                       "Shelly BLU Door/Window",
                       "Shelly BLU Button / Remote",
                       "Weitere BTHome-Sensoren",
@@ -615,7 +643,7 @@
               "title": "Täglicher Neustart",
               "type": "boolean",
               "default": false,
-              "description": "Startet nur diesen Shelly neu. Homebridge muss zur gewählten Zeit laufen."
+              "description": "Homebridge muss zur gewählten Zeit laufen. Neustart und zugehörige Geräteprüfungen laufen bei WebSocket über WebSocket. Bei Matter und HTTP nutzen sie gezielte HTTP-Anfragen. Status und Bedienung bleiben beim gewählten Verbindungsweg."
             },
             "rebootTime": {
               "title": "Neustartzeit (HH:MM)",
@@ -754,6 +782,27 @@
                   "title": "Name der Lamellenkachel (optional)",
                   "type": "string",
                   "description": "Ohne Angabe wird der Gerätename mit dem Zusatz Lamellen verwendet."
+                },
+                "preserveSlatPosition": {
+                  "title": "Lamellenposition beibehalten",
+                  "type": "boolean",
+                  "description": "Stellt nach einer abgeschlossenen manuellen Behangfahrt die vorherige Lamellenposition wieder her."
+                },
+                "transport": {
+                  "title": "Verbindungsweg",
+                  "type": "string",
+                  "enum": ["http", "websocket", "matter"],
+                  "default": "http"
+                },
+                "matterEndpoint": {
+                  "title": "Matter-Kanal",
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 65535
+                },
+                "matterLiftOnly": {
+                  "title": "Nur Behangsteuerung über Matter verwenden",
+                  "type": "boolean"
                 },
                 "deviceType": {
                   "title": "Gerätetyp",
@@ -943,7 +992,8 @@
                     "enabled": {
                       "title": "Täglichen Neustart aktivieren",
                       "type": "boolean",
-                      "default": false
+                      "default": false,
+                      "description": "Neustart und zugehörige Geräteprüfungen laufen bei WebSocket über WebSocket. Bei Matter und HTTP nutzen sie gezielte HTTP-Anfragen. Status und Bedienung bleiben beim gewählten Verbindungsweg."
                     },
                     "time": {
                       "title": "Neustart-Uhrzeit",
@@ -1043,6 +1093,7 @@
                         "enum": [
                           "blu-ht",
                           "blu-motion",
+                          "blu-motion-zb",
                           "blu-doorwindow",
                           "blu-button",
                           "bthome",
@@ -1051,6 +1102,7 @@
                         "enumNames": [
                           "Shelly BLU H&T",
                           "Shelly BLU Motion",
+                          "Shelly BLU Motion ZB",
                           "Shelly BLU Door/Window",
                           "Shelly BLU Button / Remote",
                           "Weitere BTHome-Sensoren",

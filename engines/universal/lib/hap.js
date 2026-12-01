@@ -22,12 +22,18 @@ function types(hap) {
   }
   class RainDetected extends C{constructor(){super('RainDetected',RainDetected.UUID);this.setProps({format:Formats.BOOL,perms:[Perms.PAIRED_READ,Perms.NOTIFY]});this.value=this.getDefaultValue();}}
   RainDetected.UUID='C0D5F113-672A-4F9A-B79A-98A7DB63C201';custom.RainDetected=RainDetected;
+  // Ordinal BLU light state, deliberately not the standard lux characteristic/service.
+  // Apple Home may not display custom sensor quantities; plugin status and Scenes retain them.
+  class LightLevel extends C{constructor(){super('LightLevel',LightLevel.UUID);this.setProps({format:Formats.UINT8,minValue:0,maxValue:2,minStep:1,validValues:[0,1,2],perms:[Perms.PAIRED_READ,Perms.NOTIFY]});this.value=this.getDefaultValue();}}
+  LightLevel.UUID='C0D5F119-672A-4F9A-B79A-98A7DB63C201';custom.LightLevel=LightLevel;
+  class LightLevelService extends S{constructor(name,subtype){super(name,LightLevelService.UUID,subtype);this.addCharacteristic(LightLevel);}}
+  LightLevelService.UUID='C0D5F004-672A-4F9A-B79A-98A7DB63C201';
   class WeatherService extends S{constructor(name,subtype){super(name,WeatherService.UUID,subtype);}}
   WeatherService.UUID='C0D5F003-672A-4F9A-B79A-98A7DB63C201';
   class EnergyService extends S {constructor(name,subtype){super(name,EnergyService.UUID,subtype);}}
   EnergyService.UUID='E863F008-079E-48FF-8F27-9C2605A29F52';
   class AnalogService extends S {constructor(name,subtype){super(name,AnalogService.UUID,subtype);}}
   AnalogService.UUID='C0D5F002-672A-4F9A-B79A-98A7DB63C201';
-  return {chars:{...C,...custom},services:{switch:S.Switch,outlet:S.Outlet,light:S.Lightbulb,temperature:S.TemperatureSensor,humidity:S.HumiditySensor,lux:S.LightSensor,motion:S.MotionSensor,contact:S.ContactSensor,button:S.StatelessProgrammableSwitch,battery:S.Battery,thermostat:S.Thermostat,energy:EnergyService,analog:AnalogService,weather:WeatherService}};
+  return {chars:{...C,...custom},services:{switch:S.Switch,outlet:S.Outlet,light:S.Lightbulb,temperature:S.TemperatureSensor,humidity:S.HumiditySensor,lux:S.LightSensor,motion:S.MotionSensor,contact:S.ContactSensor,button:S.StatelessProgrammableSwitch,battery:S.Battery,thermostat:S.Thermostat,energy:EnergyService,analog:AnalogService,weather:WeatherService,lightLevel:LightLevelService}};
 }
 module.exports={types};

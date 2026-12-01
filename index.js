@@ -10,6 +10,9 @@ const {normalize,shadingConfig,hasLocation,requiresLocation}=require('./homebrid
 const {translate,logger}=require('./lib/i18n');
 const {validate:validateDevices}=require('./engines/universal/lib/config');
 const {translate:format}=require('./homebridge-ui/public/i18n');
+const {Connections}=require('./lib/transports/connections');
+const {forRuntime,isDedicated}=require('./lib/transports/bridge-context');
+const {readTimeoutMs}=require('./lib/local-read-timeout');
 const PLUGIN='homebridge-shelly-zepra',PLATFORM='ShellyZepra';
 function validateGroups(config){
   if(!config||typeof config!=='object'||Array.isArray(config))throw Error(translate('Die Plugin-Konfiguration muss ein Objekt sein.',config?.language));
@@ -29,6 +32,7 @@ class CombinedPlatform{
     // Reject malformed configuration before creating stores, engine callbacks or device clients.
     try{
       this.config=normalize(validateGroups(config??{}));
+      readTimeoutMs(this.config);
       const zone=this.config.shading?.timeZone??'Europe/Berlin';
       try{if(typeof zone!=='string'||!zone.trim())throw Error();new Intl.DateTimeFormat('en-GB',{timeZone:zone});}
       catch{throw Error(translate('Ungültige Zeitzone. Beispiel: Europe/Berlin.',this.config.language));}
@@ -47,6 +51,9 @@ class CombinedPlatform{
       return;
     }
     log=logger(log,this.config.language);this.log=log;this.events={universal:{},shading:{},'shading-bthome':{}};
+    const runtimeConfig=forRuntime(this.config);
+    this.connections=new Connections(api.user?.storagePath?.(),runtimeConfig,{log});
+    const coverDevices=(this.config.shading?.devices??[]).map(device=>this.connections.runtimeDevice('shading',device));
     this.hiddenIds=new Set((this.config.shading?.devices??[]).filter(d=>d.homekitEnabled===false).map(d=>d.id));this.hiddenCached=[];
     this.hiddenStore=new HiddenAccessories(api.user?.storagePath?.(),message=>log.warn(message));
     const facade=kind=>new Proxy(api,{get:(target,key)=>{
@@ -64,7 +71,12 @@ class CombinedPlatform{
       return typeof value==='function'?value.bind(target):value;
     }});
     this.devices=new DevicePlatform(log,{...this.config,devices:this.config.devices??[]},facade('universal'));
-    this.shading=new ShadingPlatform(log,{...shadingConfig(this.config),platform:'ShellyRaffstore',devices:this.config.shading?.devices??[]},facade('shading'));
+    this.shading=new ShadingPlatform(log,{...shadingConfig(this.config),platform:'ShellyRaffstore',devices:coverDevices},facade('shading'));
+    for(const [area,engine] of [['devices',this.devices],['shading',this.shading]]){
+      const legacyFactory=engine.makeClient.bind(engine);
+      engine.makeClient=device=>this.connections.makeClient(area,device,legacyFactory);
+      engine.makeMaintenanceClient=(device,client)=>this.connections.makeMaintenanceClient(area,device,client,legacyFactory);
+    }
     this.shadingBthome=new ShadingBthome(log,this.config,facade('shading-bthome'));
     this.shading.bthomeBridge=this.shadingBthome;
     const covers=this.config.shading?.devices??[];
@@ -77,6 +89,10 @@ class CombinedPlatform{
       try{const model=require('./homebridge-ui/public/scene-model');model.validate(this.config.scenes||[],this.config);const store=this.config.scenes?.length?new SceneStore(api.user.storagePath()):null;if((this.config.scenes||[]).some(s=>model.mode(s)!=='off')){this.scenes=new SceneEngine({config:this.config,store,observe:(ref,now)=>sceneRuntime.observe(this,ref,now),execute:(action,allowed)=>sceneRuntime.execute(this,action,allowed),inspect:(action,now)=>sceneRuntime.inspect(this,action,now),log});this.scenes.start().catch(error=>log.error('Scene: '+error.message));}}catch(error){log.error('Scene konnte nicht gestartet werden: '+error.message);}
     });
     api.on('shutdown',()=>{this.scenes?.stop();this.shadingBthome.stop();for(const kind of ['universal','shading'])for(const fn of this.events[kind].shutdown??[])fn();this.hiddenStore.close();shared().close();});
+    if(isDedicated(runtimeConfig)||process.title==='homebridge'){
+      api.on('didFinishLaunching',()=>this.connections.start().catch(error=>log.warn('Verbindungsmonitor: '+error.message)));
+    }
+    api.on('shutdown',()=>this.connections.close().catch(()=>log.warn('Verbindungsmonitor konnte nicht beendet werden.')));
   }
   configureAccessory(accessory){
     if(this.configurationError)return;

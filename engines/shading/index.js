@@ -26,9 +26,21 @@ class ShellyPlatform {
     this.cached = [];
     this.devices = [];
     api.on('didFinishLaunching', () => this.launch());
-    api.on('shutdown', () => { this.rebootScheduler?.stop(); this.devices.forEach(d => { clearTimeout(d.timer); d.controller.dispose(); d.client?.stop?.(); }); this.statusStore.close(); });
+    api.on('shutdown', () => {
+      this.rebootScheduler?.stop();
+      for (const device of this.devices) {
+        clearTimeout(device.timer);
+        device.unsubscribe?.();
+        device.controller.dispose();
+        device.client?.stop?.();
+      }
+      this.statusStore.close();
+    });
   }
   configureAccessory(accessory) { this.cached.push(accessory); }
+  makeClient(device) {
+    return device.connection === 'cloud' ? new ShellyCloudClient(device) : new ShellyClient(device);
+  }
   launch() {
     if (!Array.isArray(this.config.devices)) {
       this.log.error(this.t('Bitte eine Geräteliste devices konfigurieren.'));
@@ -59,7 +71,7 @@ class ShellyPlatform {
         const sunConfig = solarConfig(this.config, device);
         if (device.connection !== undefined && !['local', 'cloud'].includes(device.connection)) throw new Error('Ungültige Verbindungsart.');
         if (device.connection === 'cloud' && device.dailyReboot?.enabled === true) throw new Error('Geplanter Neustart ist nur lokal verfügbar.');
-        const client = device.connection === 'cloud' ? new ShellyCloudClient(device) : new ShellyClient(device);
+        const client = this.makeClient(device);
         const uuid = this.api.hap.uuid.generate(PLUGIN + ':' + device.id);
         let accessory = this.cached.find(a => a.UUID === uuid);
         const fresh = !accessory || accessory.context.zepraUnpublished === true;
@@ -69,7 +81,7 @@ class ShellyPlatform {
         accessory.context = { ...accessory.context, deviceId: device.id };
         let slatAccessory;
         let slatFresh = false;
-        if (device.deviceType !== 'roller' && device.separateSlatControl === true) {
+        if (device.deviceType !== 'roller' && !device.betaMatterLiftOnly && device.separateSlatControl === true) {
           const slatUuid = this.api.hap.uuid.generate(JSON.stringify([PLUGIN, 'slats', device.id]));
           slatAccessory = this.cached.find(a => a.UUID === slatUuid);
           slatFresh = !slatAccessory || slatAccessory.context.zepraUnpublished === true;
@@ -94,6 +106,7 @@ class ShellyPlatform {
         const runtime = this.setup(accessory, device, client, slatAccessory, autoAccessory, sunConfig);
         runtime.config = device;
         runtime.client = client;
+        runtime.maintenanceClient = this.makeMaintenanceClient?.(device, client);
         runtime.rebootState = accessory.context.dailyRebootState;
         runtime.persistReboot = state => { accessory.context.dailyRebootState = state; this.api.updatePlatformAccessories([accessory]); };
         this.devices.push(runtime);
@@ -140,7 +153,8 @@ class ShellyPlatform {
   }
   setup(accessory, config, client, slatAccessory, autoAccessory, sunConfig) {
     const { Service, Characteristic: C, HapStatusError, HAPStatus } = this.api.hap;
-    const supportsSlats = config.deviceType !== 'roller';
+    const raffstore = config.deviceType !== 'roller';
+    const supportsSlats = raffstore && !config.betaMatterLiftOnly;
     let automation;
     let autoSwitch;
     let pauseSwitch;
@@ -148,7 +162,7 @@ class ShellyPlatform {
     let recovery;
     const info = accessory.getService(Service.AccessoryInformation);
     info.setCharacteristic(C.Manufacturer, 'Shelly')
-      .setCharacteristic(C.Model, this.t(supportsSlats ? '2PM / Raffstore' : '2PM / Rollladen'))
+      .setCharacteristic(C.Model, this.t(raffstore ? '2PM / Raffstore' : '2PM / Rollladen'))
       .setCharacteristic(C.SerialNumber, config.id);
     const service = accessory.getService(Service.WindowCovering) ||
       accessory.addService(Service.WindowCovering, config.name);
@@ -186,6 +200,7 @@ class ShellyPlatform {
     const publish = () => {
       this.globalControls?.refresh();
       this.statusStore.update(config.id, {
+      connectionHost: config.host, connectionIdentity: config.shellyDeviceId,
       lastControl: accessory.context.lastControl, ...runtime.bthomeStatus,
       online, checkedAt:lastGoodStatusAt, identityMismatch, position: status?.current_pos, slatPosition: supportsSlats ? status?.slat_pos : undefined,
       automationConfigured: !!automation, automationEnabled: automation?.enabled ?? false,
@@ -267,8 +282,10 @@ class ShellyPlatform {
       automation?.observe(value);
     }, 200, {
       kind: config.deviceType ?? 'raffstore',
+      supportsTilt: supportsSlats,
+      preserveSlatPosition: config.preserveSlatPosition ?? (config.transport === 'matter' ? false : undefined),
       tag: 'hb-raffstore',
-      windAlarm: supportsSlats && config.windProtection === true && accessory.context.windAlarm === true,
+      windAlarm: raffstore && config.windProtection === true && accessory.context.windAlarm === true,
       positionWaitTimeout: config.positionWaitTimeout,
       positionTolerance: config.positionTolerance,
       onError: fail,
@@ -397,7 +414,7 @@ class ShellyPlatform {
         autoAccessory.removeService(autoSwitch);
       }
       windSwitch = autoAccessory.getServiceById(Service.Switch, 'wind');
-      if (supportsSlats && config.windProtection === true) {
+      if (raffstore && config.windProtection === true) {
         windSwitch = windSwitch || autoAccessory.addService(Service.Switch, config.name + ' ' + this.t('Windalarm'), 'wind');
         configureSwitchName(windSwitch, 'wind', this.t('Windalarm'), this.config.language ?? 'de', autoAccessory, this.api);
         windSwitch.getCharacteristic(C.On).onGet(() => controller.windAlarm).onSet(setWindAlarm);
@@ -416,9 +433,16 @@ class ShellyPlatform {
       }
     }
     const runtime = { sceneWriter:()=>sceneWriter,claimSceneWriter:token=>{sceneWriter=token;},sceneRevision:()=>sceneRevision, controller, automation, recovery, setAutomation, setWindAlarm, setPause,
-      windConfigured: supportsSlats && config.windProtection === true };
+      windConfigured: raffstore && config.windProtection === true };
     const interval = Math.max(config.connection === 'cloud' ? 30 : 1, Number.isFinite(this.config.pollInterval) ? this.config.pollInterval : 3);
     runtime.poll = async () => {
+      if (controller.disposed) return;
+      if (runtime.polling) {
+        runtime.pushPending = true;
+        return;
+      }
+      clearTimeout(runtime.timer);
+      runtime.polling = true;
       try {
         const current = await controller.refresh();
         await recovery.tick(current);
@@ -426,12 +450,26 @@ class ShellyPlatform {
         publish();
       }
       catch (error) { fail(error); }
-      if (!controller.disposed && config.bthome?.length && this.bthomeBridge) {
-        await this.bthomeBridge.poll(runtime);
-        if (!controller.disposed) publish();
+      finally {
+        try {
+          if (!controller.disposed && config.bthome?.length && this.bthomeBridge) {
+            await this.bthomeBridge.poll(runtime);
+            if (!controller.disposed) publish();
+          }
+        } finally {
+          runtime.polling = false;
+          if (!controller.disposed && runtime.pushPending) {
+            runtime.pushPending = false;
+            queueMicrotask(runtime.poll);
+          } else if (!controller.disposed) {
+            runtime.pollCycle = (runtime.pollCycle || 0) + 1;
+            runtime.timer = setTimeout(runtime.poll, config.connection === 'cloud' ? interval * 1000 :
+              pollDelay(interval * 1000, config.id, runtime.pollCycle));
+          }
+        }
       }
-      if (!controller.disposed) {runtime.pollCycle=(runtime.pollCycle||0)+1;runtime.timer = setTimeout(runtime.poll, config.connection==='cloud'?interval*1000:pollDelay(interval*1000,config.id,runtime.pollCycle));}
     };
+    runtime.unsubscribe = client.onStatus?.(() => runtime.poll());
     return runtime;
   }
 }

@@ -73,3 +73,33 @@ jobs:
       - run: node test/defaults-browser.cjs
         env:
           PLAYWRIGHT_CHANNEL: bundled
+
+  connections-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        theme: [dark, light]
+    env:
+      PLAYWRIGHT_CHANNEL: bundled
+      PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/.preview/playwright-browsers
+      ZEPRA_TEST_THEME: ${{ matrix.theme }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps chromium firefox
+      - run: node test/connections-browser.cjs
+      - run: node test/monitor-export-host-browser.cjs
+      - run: node test/monitor-export-host-browser.cjs
+        env:
+          ZEPRA_CSV_BROWSER: firefox
+      - run: node test/connection-monitor-archive-host-browser.cjs
+      - run: node test/blu-motion-zb-browser.cjs
+      - run: node test/scene-light-level-browser.cjs

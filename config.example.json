@@ -3,6 +3,7 @@
   "name": "Shelly ZEPRA",
   "language": "en",
   "pollInterval": 20,
+  "localReadTimeoutSeconds": 15,
   "devices": [],
   "shading": {
     "devices": []

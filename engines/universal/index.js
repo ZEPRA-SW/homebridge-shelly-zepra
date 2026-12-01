@@ -39,6 +39,11 @@ class Platform {
     for(const [uuid,a] of this.cache) if(!allowed.has(uuid)) {this.api.unregisterPlatformAccessories(PLUGIN,PLATFORM,[a]);this.cache.delete(uuid);}
     for(const d of this.config.devices || []) {
       const unit={config:d,client:this.makeClient(d),accessories:[],counters:new Map(),busy:false,failures:0,writeTail:Promise.resolve()};this.units.set(d.id,unit);
+      unit.maintenanceClient=this.makeMaintenanceClient?.(d,unit.client);
+      unit.unsubscribe = unit.client.onStatus?.(() => {
+        if (unit.busy) unit.pushPending = true;
+        else void this.poll(unit);
+      });
       // Bind cached services immediately; no stale successful reads during an outage.
       for(const spec of this.accessorySpecs(d)) {
         const a=this.cache.get(spec.uuid);if(!a)continue;
@@ -122,7 +127,7 @@ class Platform {
       }).filter(d=>!(d.type==='energy'&&outputs.has(this.channelOwner(unit,d.key,snap))));
       root.splitHost=false;root.channelOwnedKeys=new Set();root.mergedEnergyKeys=merged;
       this.reconcile(unit,root,descriptors);
-      for(const b of m.bluetooth)this.reconcile(unit,this.getRecord(unit,b.config,snap.info),b.descriptors,b.fault);
+      for(const b of m.bluetooth)this.reconcile(unit,this.getRecord(unit,b.config,snap.info),b.descriptors,b.fault,b.unsupportedKeys);
       return;
     }
     const groups=new Map((unit.config.channels||[]).filter(c=>c.enabled!==false).map(c=>[c.component,[]])),host=[];
@@ -145,9 +150,9 @@ class Platform {
       }
       this.reconcile(unit,record,values);
     }
-    for(const b of m.bluetooth)this.reconcile(unit,this.getRecord(unit,b.config,snap.info),b.descriptors,b.fault);
+    for(const b of m.bluetooth)this.reconcile(unit,this.getRecord(unit,b.config,snap.info),b.descriptors,b.fault,b.unsupportedKeys);
   }
-  reconcile(unit,record,descriptors,fault=false) {
+  reconcile(unit,record,descriptors,fault=false,unsupportedKeys=[]) {
     const {chars,services}=this.types,C=this.api.hap.Characteristic;
     record.offline=fault;
     const live=new Set();
@@ -223,6 +228,9 @@ class Platform {
     // Missing readings retain their service and report an error instead of fabricating zero.
     for(const service of [...record.accessory.services]) if(service.subtype?.startsWith('su:') && !live.has(service)) {
       const key=service.subtype.slice(3);record.states.delete(key);
+      // Only a positively identified unsupported component is removed. Missing
+      // or stale readings of supported/unknown devices retain their fault state.
+      if(record.bluetooth&&unsupportedKeys.includes(key)){record.accessory.removeService(service);continue;}
       const addonSensor=/^(temperature|humidity):/.test(key) && ((unit.generation===1||unit.config.generation==='gen1')?key!=='temperature:internal':Number(key.split(':')[1])>=100);
       const addonDisabled=addonSensor&&(!unit.config.addons?.length||(key.startsWith('temperature:')?unit.config.addons[0].temperature===false:unit.config.addons[0].humidity===false));
       const energyChannel=(unit.config.channels||[]).find(c=>key===c.component+':energy'||key.startsWith('meter:')&&key.split(':')[1]===c.component.split(':')[1]);
@@ -282,7 +290,10 @@ class Platform {
       for(const r of unit.accessories){r.offline=true;for(const s of r.accessory.services) if(s.subtype?.startsWith('su:')) for(const c of s.characteristics) if(c.UUID!==this.api.hap.Characteristic.Name.UUID)c.updateValue(this.error());}
     } finally {
       unit.busy=false;
-      if(this.running){const interval=(this.config.pollInterval||10)*1000;unit.pollCycle=(unit.pollCycle||0)+1;unit.timer=setTimeout(()=>this.poll(unit),unit.config.connection==='cloud'?interval:pollDelay(interval,unit.config.id,unit.pollCycle));unit.timer.unref?.();}
+      if(this.running && unit.pushPending){
+        unit.pushPending=false;
+        queueMicrotask(()=>this.poll(unit));
+      } else if(this.running){const interval=(this.config.pollInterval||10)*1000;unit.pollCycle=(unit.pollCycle||0)+1;unit.timer=setTimeout(()=>this.poll(unit),unit.config.connection==='cloud'?interval:pollDelay(interval,unit.config.id,unit.pollCycle));unit.timer.unref?.();}
     }
   }
   event(unit,event,value) {
@@ -297,7 +308,7 @@ class Platform {
     if(!record || record.offline || record.states.get(key)?.type!=='button')return;
     record.accessory.getServiceById(this.types.services.button,'su:'+key)?.getCharacteristic(this.api.hap.Characteristic.ProgrammableSwitchEvent).sendEventNotification(value);
   }
-  stop(){this.running=false;this.rebootScheduler?.stop();this.statusStore?.stop();for(const u of this.units.values()){clearTimeout(u.timer);u.client.stop?.();u.events?.stop();for(const r of u.accessories)clearTimeout(r.momentaryTimer);}}
+  stop(){this.running=false;this.rebootScheduler?.stop();this.statusStore?.stop();for(const u of this.units.values()){clearTimeout(u.timer);u.unsubscribe?.();u.client.stop?.();u.events?.stop();for(const r of u.accessories)clearTimeout(r.momentaryTimer);}}
 }
 module.exports=api=>api.registerPlatform(PLUGIN,PLATFORM,Platform);
 module.exports.Platform=Platform;

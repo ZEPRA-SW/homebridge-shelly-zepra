@@ -1,6 +1,7 @@
 'use strict';
 const { createHash, randomBytes } = require('node:crypto');
 const { diagnosedError, rpcFailure } = require('./rpc-diagnostics');
+const {readTimeoutMs,rpcTimeoutMs}=require('../../../lib/local-read-timeout');
 const RETRYABLE_READS = new Set(['Shelly.GetDeviceInfo', 'Shelly.GetStatus', 'Cover.GetConfig', 'Cover.GetStatus']);
 const TRANSIENT_CODES = new Set(['ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT', 'EHOSTUNREACH',
   'ENETUNREACH', 'EAI_AGAIN', 'EPIPE', 'ECONNABORTED', 'ENETDOWN', 'EHOSTDOWN',
@@ -9,6 +10,8 @@ const sha = value => createHash('sha256').update(value).digest('hex');
 
 class ShellyClient {
   constructor(config, fetcher = fetch, options = {}) {
+    readTimeoutMs(config);
+    this.localReadTimeoutConfig={localReadTimeoutSeconds:config.localReadTimeoutSeconds};
     const url = new URL(config.host.includes('://') ? config.host : 'http://' + config.host);
     if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password ||
         url.search || url.hash || !['', '/'].includes(url.pathname)) {
@@ -149,9 +152,10 @@ class ShellyClient {
 
   async request(method, params, origin = {}) {
     const id = ++this.sequence;
+    const timeoutMs = rpcTimeoutMs(this.localReadTimeoutConfig,method);
     for (let attempt = 0; attempt < 2; attempt++) {
       const started = performance.now();
-      const signal = AbortSignal.timeout(8000);
+      const signal = AbortSignal.timeout(timeoutMs);
       let phase = 'authentication', httpStatus;
       try {
         const headers = { 'Content-Type': 'application/json' };
@@ -199,7 +203,7 @@ class ShellyClient {
           method, operation: origin.operation ?? method,
           ...(Number.isInteger(origin.channel) && origin.channel >= 0 ? { channel: origin.channel } : {}),
           host: this.url.host, elapsedMs: Math.max(0, Math.round(performance.now() - started)),
-          timeoutMs: 8000, attempt: attempt + 1, phase,
+          timeoutMs, attempt: attempt + 1, phase,
           ...(httpStatus !== undefined ? { httpStatus } : {}),
         }, signal);
       }

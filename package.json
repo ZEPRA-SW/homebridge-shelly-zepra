@@ -1,7 +1,7 @@
 {
   "name": "homebridge-shelly-zepra",
-  "version": "1.2.8",
-  "description": "Shelly ZEPRA: Shelly devices, WS90 weather, solar shading and Scenes with dew-point calculation. Complete German, English, French and Spanish interface. Feedback and bug reports: pm@zepra-app.de",
+  "version": "2.0.1",
+  "description": "Shelly devices in Apple Home via Homebridge. Local HTTP, WebSocket and Matter for compatible models, plus solar shading, WS90 weather and Scenes.",
   "main": "index.js",
   "license": "MIT",
   "keywords": [
@@ -9,21 +9,27 @@
     "supports-hap",
     "shelly",
     "homekit",
+    "websocket",
+    "matter",
     "zepra",
     "ws90",
     "bthome",
     "weather"
   ],
   "engines": {
-    "node": "^22.0.0 || ^24.0.0 || ^26.0.0",
+    "node": "^22.13.0 || ^24.0.0 || ^26.0.0",
     "homebridge": "^1.8.0 || ^2.0.0"
   },
   "dependencies": {
-    "@homebridge/plugin-ui-utils": "2.2.7"
+    "@homebridge/plugin-ui-utils": "2.2.7",
+    "@matter/main": "0.18.1",
+    "@matter/nodejs": "0.18.1",
+    "@project-chip/matter.js": "0.18.1"
   },
   "scripts": {
     "test": "node scripts/test.cjs",
-    "check": "node scripts/check.cjs"
+    "check": "node scripts/check.cjs",
+    "prepublishOnly": "npm run check && npm test"
   },
   "files": [
     "index.js",
@@ -40,6 +46,7 @@
     "config.example.json",
     "README.md",
     "INSTALLATION.md",
+    "MIGRATION.md",
     "LICENSE"
   ],
   "devDependencies": {

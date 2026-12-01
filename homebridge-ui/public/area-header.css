@@ -9,3 +9,52 @@
 #app .area-header button:hover,#raffstore-app .area-header button:hover{border-color:var(--purple,#bd91ff)}
 html[data-raffstore-theme=light] #raffstore-app .area-header{color:#212331}
 @media(max-width:600px){#app,#raffstore-app{padding:12px 5px}#app .area-header nav,#raffstore-app .area-header nav{width:100%}#app .area-header button,#raffstore-app .area-header button{flex:1;min-width:0;width:auto}}
+
+.configured-transport{display:inline-grid;place-items:center;align-self:center;flex:none;inline-size:24px;block-size:24px;border-radius:5px;color:#fff}
+.configured-transport[data-state=online]{color:#7cdb99}
+.configured-transport[data-state=offline]{color:#f1787e}
+.configured-transport-icon{inline-size:20px;block-size:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.configured-transport[data-transport=websocket] .configured-transport-icon{fill:currentColor;stroke:none}
+html[data-zepra-theme=light] .configured-transport[data-state=unknown]{background:#526072}
+html[data-zepra-theme=light] .configured-transport[data-state=online]{color:#1b7542}
+html[data-zepra-theme=light] .configured-transport[data-state=offline]{color:#b42330}
+details[open]>summary .configured-transport{display:none}
+#app .device-settings>summary.with-connection-indicators>.device-title{min-width:0}
+#raffstore-app .device-settings>summary.with-connection-indicators{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:7px;list-style:none;padding:10px 12px 10px 16px}
+#raffstore-app summary.with-connection-indicators::-webkit-details-marker{display:none}
+#raffstore-app summary.with-connection-indicators::before{content:'▸'}
+#raffstore-app .device-settings[open]>summary.with-connection-indicators::before{content:'▾';color:var(--purple)}
+#raffstore-app summary.with-connection-indicators>.device-actions{position:static;transform:none;justify-self:end}
+
+/* One connection form for both embedded device editors. */
+:is(#app,#raffstore-app) fieldset.device-connection{
+  --connection-text:#f1f2f7;--connection-control:#2a303a;--connection-line:#3b4250;--connection-muted:#aab1c6;--connection-focus:#bd91ff;
+  display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-width:0;margin:12px 0;padding:12px;
+  border:1px solid var(--connection-line);border-radius:8px;color:var(--connection-text);
+  font:14px/1.45 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif
+}
+html[data-zepra-theme=light] :is(#app,#raffstore-app) fieldset.device-connection{
+  --connection-text:#212331;--connection-control:#f4f5f9;--connection-line:#aab2c1;--connection-muted:#566176;--connection-focus:#7546af
+}
+#raffstore-app fieldset.device-connection{margin-inline:24px}
+@media(max-width:620px){#raffstore-app fieldset.device-connection{margin-inline:18px}}
+:is(#app,#raffstore-app) fieldset.device-connection legend{padding:0 6px;font-weight:650}
+:is(#app,#raffstore-app) fieldset.device-connection > label{display:grid;gap:4px;margin:0;font-size:inherit;font-weight:600}
+:is(#app,#raffstore-app) fieldset.device-connection > label.connection-checkbox{
+  display:flex;align-items:center;gap:8px
+}
+:is(#app,#raffstore-app) fieldset.device-connection .connection-checkbox input{inline-size:20px;block-size:20px;flex:none;margin:0}
+:is(#app,#raffstore-app) fieldset.device-connection select,
+:is(#app,#raffstore-app) fieldset.device-connection button{
+  min-height:40px;padding:8px 10px;margin:0;border:1px solid var(--connection-line);border-radius:8px;
+  background:var(--connection-control);font:inherit;color:inherit
+}
+:is(#app,#raffstore-app) fieldset.device-connection select{width:100%;min-width:0}
+:is(#app,#raffstore-app) fieldset.device-connection select option{background:var(--connection-control)}
+:is(#app,#raffstore-app) fieldset.device-connection button:hover:not(:disabled){border-color:var(--connection-focus);background:var(--connection-control)}
+:is(#app,#raffstore-app) fieldset.device-connection button:disabled{opacity:.5}
+:is(#app,#raffstore-app) fieldset.device-connection :is(button,select,input):focus-visible{outline:2px solid var(--connection-focus);outline-offset:2px}
+:is(#app,#raffstore-app) fieldset.device-connection small{margin:0;font-size:12px;color:var(--connection-muted)}
+:is(#app,#raffstore-app) fieldset.device-connection .connection-probe{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+:is(#app,#raffstore-app) fieldset.device-connection .connection-probe span[role=status]{margin:0}
+:is(#app,#raffstore-app) fieldset.device-connection .connection-probe span:empty{display:none}

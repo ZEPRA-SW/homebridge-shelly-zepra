@@ -117,3 +117,27 @@ test('wind arriving during fresh status preflight cancels reboot and leaves it p
   f.set('2026-11-05T02:00:01Z'); await s.tick();
   assert.ok(!f.calls.includes('Shelly.Reboot')); assert.ok(f.device.saved.pending);
 });
+test('a Matter Raffstore uses targeted HTTP maintenance and waits for confirmed standstill', async () => {
+  const f = fixture();
+  f.device.config = { ...f.device.config, transport: 'matter', host: '192.0.2.1' };
+  f.device.client = { call: assert.fail };
+  f.device.maintenanceClient = new ShellyClient(f.device.config, async (url, options) => {
+    assert.equal(url.protocol, 'http:');
+    const { id, method } = JSON.parse(options.body);
+    f.calls.push(method);
+    if (method === 'Shelly.Reboot') assert.equal(f.device.saved.lastDay, '2026-11-05');
+    const result = method === 'Shelly.GetStatus' ? f.status
+      : method === 'Shelly.GetDeviceInfo' ? { mac: f.device.config.shellyDeviceId } : null;
+    return Response.json({ id, result });
+  });
+  const scheduler = f.make();
+  await scheduler.tick();
+  assert.deepEqual(f.calls, []);
+  f.set('2026-11-05T02:00:03Z');
+  f.status['cover:0'].state = 'opening';
+  await scheduler.tick();
+  assert.deepEqual(f.calls, ['Shelly.GetStatus']);
+  f.status['cover:0'].state = 'stopped';
+  await scheduler.tick();
+  assert.deepEqual(f.calls, ['Shelly.GetStatus', 'Shelly.GetStatus', 'Shelly.GetDeviceInfo', 'Shelly.Reboot']);
+});

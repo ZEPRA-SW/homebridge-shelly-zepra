@@ -4,6 +4,7 @@
   const input=/^(input|extinput|voltmeter):/;
   const weather={WindSpeed:['Windgeschwindigkeit','km/h'],GustSpeed:['Böen','km/h'],WindDirection:['Windrichtung','°'],RainDetected:['Regenstatus',''],UVIndex:['UV-Index',''],AirPressure:['Luftdruck','hPa'],DewPoint:['Taupunkt','°C'],Precipitation:['Niederschlag','mm'],CapacitorVoltage:['Kondensatorspannung','V']};
   const weatherMetric=row=>Object.hasOwn(weather,row.metric)?row.metric:Object.keys(row.values||{}).find(key=>Object.hasOwn(weather,key));
+  const lightLevelLabel=value=>Number.isInteger(value)&&value>=0&&value<=2?['Dunkel','Dämmerung','Hell'][value]:undefined;
   function rows(device,data,online){
     const enabledInputs=(device.inputs||[]).filter(c=>c.enabled===true),allowed=new Set(enabledInputs.map(c=>c.component));
     const readings=(online?data?.readings||[]:[]).filter(r=>(!Array.isArray(data?.bthome)||!/^bthomesensor:/.test(r.component))&&(!input.test(r.component)||allowed.has(r.component))),measurements=(online?data?.measurements||[]:[]).filter(r=>!input.test(r.component)||allowed.has(r.component)),used=new Set(),result=[];
@@ -28,6 +29,7 @@
     if(!online||row.fault)return {state:'unknown',label:'Unbekannt'};
     if(row.type==='button')return {state:'reading',label:'Taster'};
     const v=row.values||{};
+    if(row.type==='lightLevel'){const label=lightLevelLabel(v.LightLevel);return label?{state:'reading',label}:{state:'unknown',label:'Unbekannt'};}
     if(row.type==='analog')return Number.isFinite(v.AnalogValue)?{state:'reading',label:'Analogwert'}:{state:'unknown',label:'Unbekannt'};
     if(typeof v.RainDetected==='boolean')return {state:v.RainDetected?'active':'inactive',label:v.RainDetected?'Regen':'Kein Regen'};
     if(row.type==='weather')return Object.keys(v).some(key=>Object.hasOwn(weather,key)&&Number.isFinite(v[key]))?{state:'reading',label:'Messwerte'}:{state:'unknown',label:'Unbekannt'};
@@ -39,5 +41,5 @@
     return {state:'reading',label:row.kind==='meter'?'Messwerte':'Sensor'};
   }
   function title(row){const name=row.name||row.component;return /^bthomesensor:/.test(row.component)&&!name.includes(row.component)?name+' · '+row.component:name;}
-  return {rows,signal,title,weather,weatherMetric};
+  return {rows,signal,title,weather,weatherMetric,lightLevelLabel};
 });

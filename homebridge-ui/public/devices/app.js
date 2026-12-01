@@ -7,13 +7,14 @@
   let statusData=null,view='settings';
   function paintStatus(){
     for(const card of document.querySelectorAll('.device-settings')){
-      const lamp=card.querySelector('.connection-status');if(!lamp)continue;
+      const indicator=card.querySelector('.configured-transport,.connection-status');if(!indicator)continue;
       const state=window.ShellyStatus.state(statusData,card.shellyDevice);
       const labels={online:t('Online – aktuelle Daten empfangen'),offline:t('Offline – keine aktuellen Daten'),unknown:t('Status unbekannt – speichern und Homebridge neu starten oder Status derzeit nicht verfügbar')};
       const power=card.querySelector('.power-values');if(power){power.replaceChildren();const row=statusData?.devices?.find(r=>r.target===window.ShellyStatus.target(card.shellyDevice));
         if(state!=='online'||!row?.measurements?.length)hint(power,'Keine aktuellen Leistungsdaten');
         else {const nf=new Intl.NumberFormat(locale(),{maximumFractionDigits:3});for(const r of row.measurements){const line=el('div',undefined,'power-row');line.append(el('strong',r.name||r.component));for(const [k,unit] of [['Power','W'],['Energy','kWh'],['Voltage','V'],['Current','A'],['ReturnedEnergy','kWh '+t('Einspeisung')],['Frequency','Hz'],['PowerFactor',t('Leistungsfaktor')],['ApparentPower','VA'],['ReactivePower','var']])if(Number.isFinite(r.values?.[k]))line.append(el('span',nf.format(r.values[k])+' '+unit));power.append(line);}if(Number.isFinite(row.checkedAt))hint(power,t('Stand: {time}',{time:new Date(row.checkedAt).toLocaleTimeString(locale())}));}}
-      lamp.dataset.state=state;lamp.title=labels[state];lamp.setAttribute('aria-label',labels[state]);
+      if(indicator.matches('.configured-transport'))parent.ZepraConnections.settingsStatus(indicator,state,cfg.language);
+      else{indicator.dataset.state=state;indicator.title=labels[state];indicator.setAttribute('aria-label',labels[state]);}
     }
     renderOverview();
   }
@@ -124,9 +125,10 @@
     const bdef=schema.schema.properties.devices.items.properties.bthome.items;
     for(const [index,b] of (d.bthome||[]).entries()){
       const row=card(b.name||'BLU / BTHome','bthome-settings',true);
-      const props={sensorType:def('BTHome-Gerätetyp','string',{enum:['blu-ht','blu-motion','blu-doorwindow','blu-button','ws90','bthome'],enumNames:['Shelly BLU H&T','Shelly BLU Motion','Shelly BLU Door/Window','Shelly BLU Button / Remote','Ecowitt WS90 Powered by Shelly',t('Weitere BTHome-Sensoren')],default:'bthome'}),...bdef.properties};
+      const props={...bdef.properties,sensorType:def('BTHome-Gerätetyp','string',{enum:['blu-ht','blu-motion','blu-motion-zb','blu-doorwindow','blu-button','ws90','bthome'],enumNames:['Shelly BLU H&T','Shelly BLU Motion','Shelly BLU Motion ZB','Shelly BLU Door/Window','Shelly BLU Button / Remote','Ecowitt WS90 Powered by Shelly',t('Weitere BTHome-Sensoren')],default:'bthome'})};
       if(d.connection==='cloud'||!['blu-button','bthome'].includes(b.sensorType||'bthome'))delete props.buttonIndices;
       if(b.sensorType==='ws90'){props.staleAfter={...props.staleAfter,default:120};hint(row,'Die Wetterstation muss auf diesem Shelly als BTHome-Gerät eingerichtet sein. Wind und Böen werden in km/h angezeigt.');hint(row,'Die WS90 sendet etwa alle 9 Sekunden. Standardmäßig gelten Messwerte nach 120 Sekunden als veraltet.');}
+      if(b.sensorType==='blu-motion-zb')hint(row,'Der BLU Motion ZB meldet die Helligkeitsstufen Dunkel, Dämmerung und Hell. Es wird kein Lux-Wert übertragen.');
       fields(row,{properties:props,required:bdef.required},b,key=>{if(key==='sensorType'){if(b.sensorType==='ws90'){if(b.staleAfter===undefined||b.staleAfter===86400)b.staleAfter=120;delete b.buttonIndices;}render(d.id);}});row.append(button('Entfernen',()=>{d.bthome.splice(index,1);render(d.id);changed();}));section.append(row);
     }
     const actions=el('div',undefined,'extension-actions');
@@ -163,15 +165,16 @@
         if(r.sensorId&&sensorGroup!==r.sensorId){sensorGroup=r.sensorId;const group=el('div',undefined,'bthome-group-heading');group.dataset.sensorId=r.sensorId;group.append(el('strong',(r.sensorName||r.sensorId)+' · ID: '+r.sensorId),el('span',r.deviceComponent));card.append(group);}
         const signal=window.ShellyOverview.signal(r,online);signal.label=t(signal.label);const line=el('div',undefined,'channel-line'),dot=el('span',undefined,'channel-lamp');line.dataset.component=r.component;line.dataset.kind=r.kind;dot.dataset.state=signal.state;dot.setAttribute('role','img');dot.setAttribute('aria-label',(r.name||r.component)+': '+signal.label);dot.title=signal.label;
         const weatherKey=window.ShellyOverview.weatherMetric(r),weather=window.ShellyOverview.weather[weatherKey],generated=r.name===r.component||!r.name;
-        const title=el('div',undefined,'channel-identity'),rowTitle=weather&&generated?t(weather[0])+' · '+r.component:r.type==='unavailable'&&generated?t('Keine aktuellen Sensordaten')+' · '+r.component:window.ShellyOverview.title(r);title.append(el('strong',rowTitle));const number=r.component.split(':')[1],kind=r.kind==='output'?t('Ausgang {number}',{number}):r.kind==='input'?t('Eingang {number}',{number}):r.kind==='meter'?r.component:t('Sensor');title.append(el('span',r.kind==='sensor'?t(/^bthomesensor:/.test(r.component)?'BTHome-Sensor':'Sensor'):signal.label+' · '+kind,'channel-state'));
+        const title=el('div',undefined,'channel-identity'),rowTitle=r.type==='lightLevel'&&generated?t('Helligkeitsstufe')+' · '+r.component:weather&&generated?t(weather[0])+' · '+r.component:r.type==='unavailable'&&generated?t('Keine aktuellen Sensordaten')+' · '+r.component:window.ShellyOverview.title(r);title.append(el('strong',rowTitle));const number=r.component.split(':')[1],kind=r.kind==='output'?t('Ausgang {number}',{number}):r.kind==='input'?t('Eingang {number}',{number}):r.kind==='meter'?r.component:t('Sensor');title.append(el('span',r.kind==='sensor'?t(/^bthomesensor:/.test(r.component)?'BTHome-Sensor':'Sensor'):signal.label+' · '+kind,'channel-state'));
         const values=el('div',undefined,'channel-metrics'),v=online&&!r.fault?r.values||{}:{};
-        if(r.sensorId&&(r.fault||r.type==='button'))metric(values,r.fault?'Unbekannt':'Ereignissensor',weather?weather[0]:'Status','');
+        if(r.type==='lightLevel')metric(values,signal.label,'Helligkeitsstufe','');
+        else if(r.sensorId&&(r.fault||r.type==='button'))metric(values,r.fault?'Unbekannt':'Ereignissensor',weather?weather[0]:'Status','');
         if(r.kind==='sensor'&&([0,1].includes(v.ContactSensorState)||typeof v.MotionDetected==='boolean'))metric(values,signal.label,'Zustand','');
         if(typeof v.RainDetected==='boolean')metric(values,signal.label,'Regenstatus','');
         for(const [key,[label,unit]]of Object.entries(window.ShellyOverview.weather))if(key!=='RainDetected'&&Number.isFinite(v[key]))metric(values,v[key],label,unit);
         if(Number.isFinite(v.Brightness))metric(values,v.Brightness,'Helligkeit','%');
         if(Number.isFinite(v.AnalogValue))metric(values,v.AnalogValue,'Analogwert',r.unit==='V'?'V':'%');
-        for(const [key,label,unit] of [['CurrentTemperature','Temperatur','°C'],['TargetTemperature','Sollwert','°C'],['CurrentRelativeHumidity','Luftfeuchte','%'],['CurrentAmbientLightLevel','Helligkeit','lux'],['BatteryLevel','Batterie','%']])if(Number.isFinite(v[key]))metric(values,v[key],label,unit);
+        for(const [key,label,unit] of [['CurrentTemperature','Temperatur','°C'],['TargetTemperature','Sollwert','°C'],['CurrentRelativeHumidity','Luftfeuchte','%'],['CurrentAmbientLightLevel','Helligkeit','lux'],['BatteryLevel','Batterie','%']])if(Number.isFinite(v[key])&&!(r.type==='lightLevel'&&key==='CurrentAmbientLightLevel'))metric(values,v[key],label,unit);
         if([0,1,2].includes(v.TargetHeatingCoolingState))values.append(el('span',t(['Aus','Heizen','Kühlen'][v.TargetHeatingCoolingState]),'channel-mode'));
         for(const m of r.measurements)for(const [key,label,unit] of [['Power','Leistung','W'],['Energy','Verbrauch','kWh'],['Voltage','Spannung','V'],['Current','Strom','A'],['ReturnedEnergy','Einspeisung','kWh'],['Frequency','Frequenz','Hz'],['PowerFactor','Leistungsfaktor',''],['ApparentPower','Scheinleistung','VA'],['ReactivePower','Blindleistung','var']])if(Number.isFinite(m.values?.[key]))metric(values,m.values[key],label,unit);
         line.append(dot,title,values);card.append(line);
@@ -194,11 +197,18 @@
       if(d.modelId==='wall-xl'){delete d.wallTemperature;delete d.wallHumidity;}
       const m=M.get(d.modelId),details=card(d.id||t('Neue ID'),'device-settings',d.id===openId||openIds.has(d.id));details.dataset.device=d.id||'';details.shellyDevice=d;
       const summary=details.querySelector('summary'),title=summary.querySelector('.device-title'),tools=el('div',undefined,'sort-controls');
+      const connections=homebridge.zepraSharedSettings?parent.ZepraConnections:undefined;
       const move=offset=>{[cfg.devices[index+offset],cfg.devices[index]]=[d,cfg.devices[index+offset]];render(d.id);changed();};
-      const lamp=el('span',undefined,'connection-status');lamp.setAttribute('role','img');tools.append(lamp);
+      const updateTransport=connections?.transportBadge(tools,d,cfg.language);
+      if(connections)summary.classList.add('with-connection-indicators');
+      else{
+        const lamp=el('span',undefined,'connection-status');
+        lamp.setAttribute('role','img');
+        tools.append(lamp);
+      }
       tools.append(button('Nach oben',()=>move(-1),'↑',index===0),button('Nach unten',()=>move(1),'↓',index===cfg.devices.length-1));
       const drag=el('span','⠿','drag-device');drag.setAttribute('role','button');drag.tabIndex=0;drag.title=t('Zum Sortieren ziehen');drag.setAttribute('aria-label',t('Zum Sortieren ziehen'));drag.draggable=false;drag.addEventListener('pointerdown',e=>{if(e.button!==0)return;e.preventDefault();e.stopPropagation();dragState={device:d,startX:e.clientX,startY:e.clientY,moved:false,target:null};drag.setPointerCapture(e.pointerId);});drag.addEventListener('pointermove',e=>{if(dragState?.device!==d)return;dragState.moved ||= Math.hypot(e.clientX-dragState.startX,e.clientY-dragState.startY)>8;if(!dragState.moved)return;details.classList.add('dragging');const target=document.elementFromPoint(e.clientX,e.clientY)?.closest('.device-settings');dragState.target?.classList.remove('drop-target');dragState.target=target&&target!==details?target:null;dragState.target?.classList.add('drop-target');});const finishDrag=e=>{if(dragState?.device!==d)return;const moving=dragState.device,target=dragState.target?.shellyDevice,moved=dragState.moved;dragState.target?.classList.remove('drop-target');details.classList.remove('dragging');dragState=null;if(drag.hasPointerCapture(e.pointerId))drag.releasePointerCapture(e.pointerId);if(e.type==='pointercancel'||!moved||!target||target===moving)return;const from=cfg.devices.indexOf(moving),to=cfg.devices.indexOf(target);if(from<0||to<0)return;cfg.devices.splice(from,1);cfg.devices.splice(to,0,moving);render(moving.id);changed();};drag.addEventListener('pointerup',finishDrag);drag.addEventListener('pointercancel',finishDrag);drag.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();});drag.addEventListener('dragstart',e=>{dragged=d;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',d.id);details.classList.add('dragging');});drag.addEventListener('dragend',()=>{dragged=null;details.classList.remove('dragging');});tools.append(drag);
-      tools.append(button('Kopieren',()=>{const copy=structuredClone(d);copy.id=newId();copy.host='';copy.shellyDeviceId='';copy.cloudDeviceId='';copy.bthome=[];copy.virtualComponents=[];copy.rebootEnabled=false;cfg.devices.splice(index+1,0,copy);render(copy.id);changed();},'⧉'));summary.append(tools);
+      tools.append(button('Kopieren',()=>{const copy=structuredClone(d);copy.id=newId();copy.host='';copy.shellyDeviceId='';copy.cloudDeviceId='';copy.bthome=[];copy.virtualComponents=[];copy.rebootEnabled=false;for(const key of ['transport','matterEndpoint','matterComponent','matterLiftOnly'])delete copy[key];cfg.devices.splice(index+1,0,copy);render(copy.id);changed();},'⧉'));summary.append(tools);
       details.addEventListener('dragover',e=>{if(dragged&&dragged!==d){e.preventDefault();details.classList.add('drop-target');}});details.addEventListener('dragleave',()=>details.classList.remove('drop-target'));
       details.addEventListener('drop',e=>{e.preventDefault();if(!dragged||dragged===d)return;const from=cfg.devices.indexOf(dragged),to=cfg.devices.indexOf(d),moving=dragged;cfg.devices.splice(from,1);cfg.devices.splice(to,0,moving);dragged=null;render(moving.id);changed();});
       const basic=schema.schema.properties.devices.items.properties;
@@ -210,9 +220,13 @@
       if(d.connection!=='cloud')props.rebootEnabled=basic.rebootEnabled;if(d.connection!=='cloud'&&d.rebootEnabled===true)props.rebootTime=basic.rebootTime;
       if(m?.profiles)props.profileId=def('Lichtprofil am Shelly','string',{enum:m.profiles.map(p=>p.id),enumNames:m.profiles.map(p=>p.label),default:m.profiles[0].id,description:'Muss dem bereits am Shelly eingestellten Profil entsprechen. Das Plugin ändert das Geräteprofil nicht.'});
       const body=el('div',undefined,'device-body');details.append(body);
+      connections?.fieldset(body,d,'devices',m,cfg.language,()=>{
+        updateTransport();
+        changed();
+      });
       fields(body,{properties:props,required:['id','name',...(d.connection==='cloud'?['cloudDeviceId','cloudServer','cloudKey']:['host','shellyDeviceId']),...(d.modelId!==undefined?['modelId']:[])]},d,(key,value)=>{
         if(key==='id'){title.textContent=value||t('Neue ID');details.dataset.device=value;}
-        if(key==='connection'){if(value==='cloud'){d.thermostat=false;d.rebootEnabled=false;for(const v of d.virtualComponents||[])v.enabled=false;for(const i of d.inputs||[])if(i.mode==='button'){i.enabled=false;i.mode='state';}for(const b of d.bthome||[])delete b.buttonIndices;}render(d.id);}
+        if(key==='connection'){if(value==='cloud'){d.thermostat=false;d.rebootEnabled=false;for(const v of d.virtualComponents||[])v.enabled=false;for(const i of d.inputs||[])if(i.mode==='button'){i.enabled=false;i.mode='state';}for(const b of d.bthome||[])delete b.buttonIndices;for(const k of ['transport','matterEndpoint','matterComponent','matterLiftOnly'])delete d[k];}render(d.id);}
         if(key==='modelId'){M.select(d,value,cfg.language);render(d.id);}
         if(key==='profileId'){M.sync(d,true,cfg.language);render(d.id);}
         if(key==='tileMode'||key==='rebootEnabled')render(d.id);

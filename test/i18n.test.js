@@ -8,7 +8,7 @@ test('all common interface labels and shared setting descriptions exist in all f
  const html=fs.readFileSync(path.join(publicDir,'index.html'),'utf8');
  const strings=[...html.matchAll(/data-i18n(?:-title|-aria-label)?="([^"]+)"/g)].map(m=>m[1].replace(/&quot;/g,'"').replace(/&amp;/g,'&'));
  const props=require('../config.schema.json').schema.properties;
- for(const def of [props.name,props.language,props.pollInterval,...['timeZone','latitude','longitude','globalControls'].map(key=>props.shading.properties[key])])strings.push(def.title,...def.description?[def.description]:[]);
+ for(const def of [props.name,props.language,props.pollInterval,props.localReadTimeoutSeconds,...['timeZone','latitude','longitude','globalControls'].map(key=>props.shading.properties[key])])strings.push(def.title,...def.description?[def.description]:[]);
  for(const lang of I.languages)for(const text of strings)assert.ok(Object.hasOwn(I.catalogs.common[lang],text),lang+': '+text);
 });
 test('template translation escapes punctuation, preserves names and only translates designated nested reasons',()=>{

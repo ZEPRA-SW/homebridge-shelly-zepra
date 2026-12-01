@@ -1,6 +1,9 @@
 'use strict';
 (function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory();else root.ZepraScenes=factory();})(typeof window==='object'?window:globalThis,()=>{
  const labels={On:'Schaltzustand',Brightness:'Helligkeit (%)',CurrentTemperature:'Temperatur (°C)',CurrentRelativeHumidity:'Luftfeuchte (%)',CurrentAmbientLightLevel:'Helligkeit (lux)',BatteryLevel:'Batterie (%)',MotionDetected:'Bewegung',ContactSensorState:'Kontakt (0 geschlossen / 1 offen)',Power:'Leistung (W)',Energy:'Energie (kWh)',Voltage:'Spannung (V)',Current:'Strom (A)',AnalogValue:'Analogwert',WindSpeed:'Windgeschwindigkeit (km/h)',GustSpeed:'Böen (km/h)',WindDirection:'Windrichtung (°)',RainDetected:'Regenstatus',UVIndex:'UV-Index',AirPressure:'Luftdruck (hPa)',DewPoint:'Taupunkt (°C)',Precipitation:'Niederschlag (mm)',CapacitorVoltage:'Kondensatorspannung (V)',position:'Behang (%)',slatPosition:'Lamellen (%)',automationEnabled:'Auto',manualPaused:'Automatik Pause',windAlarm:'Windalarm'};
+ labels.LightLevel='Helligkeitsstufe';
+ const lightLevels=['Dunkel','Dämmerung','Hell'];
+ const validLightLevel=value=>Number.isInteger(value)&&value>=0&&value<=2;
  const boolean=new Set(['On','MotionDetected','RainDetected','automationEnabled','manualPaused','windAlarm']);
  const properties={On:'Ein / Aus',Brightness:'Helligkeit (%)',position:'Behang (%)',slatPosition:'Lamellen (%)',auto:'Auto',pause:'Automatik Pause',wind:'Windalarm'};
  const key=r=>JSON.stringify([r.area,r.deviceId,r.sensorId||'',r.component||'',r.metric]);
@@ -45,6 +48,7 @@
   const value=source.area==='shading'&&!sensorSource?row[source.metric]:reading?.values?.[source.metric];
   if(boolean.has(source.metric)?typeof value!=='boolean':!Number.isFinite(value))return null;
   if(source.metric==='ContactSensorState'&&value!==0&&value!==1)return null;
+  if(source.metric==='LightLevel'&&!validLightLevel(value))return null;
   if(['position','slatPosition','Brightness','BatteryLevel','CurrentRelativeHumidity'].includes(source.metric)&&(value<0||value>100))return null;
   const observedAt=reading&&Object.hasOwn(reading,'observedAt')?reading.observedAt:sensorSource?null:checkedAt;
   if(!Number.isFinite(observedAt)||observedAt<=0||observedAt>now+5000)return null;
@@ -61,7 +65,7 @@
  function conditionSources(leaf){return leaf?.kind==='dewpoint'?[leaf.temperatureSource,leaf.humiditySource]:leaf?.source?[leaf.source]:[];}
  // Magnus approximation over water; coefficients and range: NPL dew-point/RH guide.
  function dewPoint(temperature,humidity){if(!Number.isFinite(temperature)||temperature< -45||temperature>60||!Number.isFinite(humidity)||humidity<=0||humidity>100)return null;if(humidity===100)return temperature;const gamma=Math.log(humidity/100)+17.62*temperature/(243.12+temperature),value=243.12*gamma/(17.62-gamma);return Number.isFinite(value)?value:null;}
- function observation(condition,observe,now){if(condition.kind!=='dewpoint')return observe(condition.source,now);const temperature=observe(condition.temperatureSource,now),humidity=observe(condition.humiditySource,now);if(!temperature||!humidity)return null;const value=dewPoint(temperature.value,humidity.value),observedAt=Math.min(temperature.observedAt??now,humidity.observedAt??now);return value===null||!Number.isFinite(observedAt)?null:{value,observedAt};}
+ function observation(condition,observe,now){if(condition.kind!=='dewpoint'){const reading=observe(condition.source,now);return condition.source?.metric==='LightLevel'&&(!reading||!validLightLevel(reading.value))?null:reading;}const temperature=observe(condition.temperatureSource,now),humidity=observe(condition.humiditySource,now);if(!temperature||!humidity)return null;const value=dewPoint(temperature.value,humidity.value),observedAt=Math.min(temperature.observedAt??now,humidity.observedAt??now);return value===null||!Number.isFinite(observedAt)?null:{value,observedAt};}
  function validateCondition(tree,config){let count=0;const seen=new Set();function visit(t,depth){
   if(!t||typeof t!=='object'||depth>5||++count>64||seen.has(t))throw Error('Scene: Bedingungsbaum zu groß oder ungültig (maximal 5 Ebenen und 64 Elemente).');seen.add(t);
   if(t.kind==='group'){if(!['and','or'].includes(t.operator)||!Array.isArray(t.children)||!t.children.length||t.children.length>16)throw Error('Scene: UND-/ODER-Gruppe benötigt 1 bis 16 Bedingungen.');for(const child of t.children)visit(child,depth+1);return;}
@@ -69,7 +73,14 @@
   if(t.kind==='time'){if(!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(t.time)||!Array.isArray(t.days)||!t.days.length||t.days.some(d=>!Number.isInteger(d)||d<0||d>6))throw Error('Scene: Uhrzeit und Wochentage prüfen.');}
    else{if(t.kind==='dewpoint'&&(!['devices','shading'].includes(t.temperatureSource?.area)||t.temperatureSource?.metric!=='CurrentTemperature'||!['devices','shading'].includes(t.humiditySource?.area)||t.humiditySource?.metric!=='CurrentRelativeHumidity'))throw Error('Scene: Taupunkt benötigt eine Temperatur- und eine Luftfeuchtequelle.');for(const source of conditionSources(t))if(!getDevice(config,source)||!Object.hasOwn(labels,source.metric)||(source.area==='devices'||source.sensorId)&&!source.component)throw Error('Scene: Quelle nicht verfügbar.');if(!conditionSources(t).length)throw Error('Scene: Quelle nicht verfügbar.');const metric=t.kind==='dewpoint'?'DewPoint':t.source.metric;if(!['eq','ne','gt','gte','lt','lte'].includes(t.operator)||!(typeof t.value==='boolean'||Number.isFinite(t.value)))throw Error('Scene: Vergleich prüfen.');if(boolean.has(metric)&&(!['eq','ne'].includes(t.operator)||typeof t.value!=='boolean'))throw Error('Scene: Schaltzustände benötigen Ein/Aus-Vergleich.');if(!boolean.has(metric)&&!Number.isFinite(t.value))throw Error('Scene: Zahlenwert erforderlich.');if(!Number.isFinite(t.hysteresis??0)||(t.hysteresis??0)<0)throw Error('Scene: Hysterese muss positiv oder null sein.');if(!Number.isInteger(t.holdSeconds??0)||(t.holdSeconds??0)<0||(t.holdSeconds??0)>86400)throw Error('Scene: Bedingungsdauer muss zwischen 0 und 86400 ganzen Sekunden liegen.');if(t.kind!=='dewpoint'&&t.sourceDevice&&!scopeMatches(t.sourceDevice,t.source))throw Error('Scene: Shelly und gewählter Zustand passen nicht zusammen.');}
  }
- visit(tree,0);return tree;}
+ visit(tree,0);
+ // Light levels are discrete states, not lux values or percentage thresholds.
+ for(const leaf of conditionLeaves(tree))if(leaf.source?.metric==='LightLevel'){
+  const source=leaf.source,host=getDevice(config,source);
+  if(!host?.bthome?.some(sensor=>sensor.id===source.sensorId)||!/^bthomesensor:2\d\d$/.test(source.component||''))throw Error('Scene: Helligkeitsstufe benötigt einen eingerichteten BTHome-Sensor.');
+  if(!['eq','ne'].includes(leaf.operator)||!validLightLevel(leaf.value)||(leaf.hysteresis??0)!==0)throw Error('Scene: Helligkeitsstufe benötigt Dunkel, Dämmerung oder Hell und einen Gleich-/Ungleich-Vergleich ohne Hysterese.');
+ }
+ return tree;}
  function validate(scenes=[],config={}){
   if(!Array.isArray(scenes)||scenes.length>100)throw Error('Scene: maximal 100 Scenes möglich.');const ids=new Set(),enabled=[];
   for(const scene of scenes){if(!scene||!scene.id||!scene.name?.trim()||ids.has(scene.id))throw Error('Scene benötigt einen Namen und eine eindeutige ID.');ids.add(scene.id);if(scene.restoreOnReset!==undefined&&typeof scene.restoreOnReset!=='boolean')throw Error('Scene: Rücksetzung muss ein/aus sein.');if(scene.enabled!==undefined&&typeof scene.enabled!=='boolean')throw Error('Scene aktiv muss ein/aus sein.');if(!['off','on','schedule'].includes(mode(scene)))throw Error('Scene: Betriebsart prüfen.');if(mode(scene)==='off')continue;
@@ -89,10 +100,10 @@
   const visiting=new Set(),done=new Set();function visit(n){if(visiting.has(n))throw Error('Scene: Regelschleife erkannt. Gegenseitige Geräte-Auslösung ist nicht zulässig.');if(done.has(n))return;visiting.add(n);for(const next of edges.get(n)||[])visit(next);visiting.delete(n);done.add(n);}for(const n of edges.keys())visit(n);
   return scenes;
  }
- function compare(value,condition,previous=false){const limit=condition.value,h=condition.hysteresis||0;switch(condition.operator){case'eq':return value===limit;case'ne':return value!==limit;case'gt':return value>(previous?limit-h:limit);case'gte':return value>=(previous?limit-h:limit);case'lt':return value<(previous?limit+h:limit);case'lte':return value<=(previous?limit+h:limit);default:return false;}}
- function sources(config,data={}){const result=[],seen=new Set();const add=(ref,label)=>{const id=key(ref);if(!seen.has(id)){seen.add(id);result.push({...ref,id,label:label+' · '+labels[ref.metric]+(ref.unit?' ('+ref.unit+')':''),type:boolean.has(ref.metric)?'boolean':'number'});}};
+ function compare(value,condition,previous=false){if(condition.source?.metric==='LightLevel'&&(!validLightLevel(value)||!validLightLevel(condition.value)||!['eq','ne'].includes(condition.operator)))return false;const limit=condition.value,h=condition.hysteresis||0;switch(condition.operator){case'eq':return value===limit;case'ne':return value!==limit;case'gt':return value>(previous?limit-h:limit);case'gte':return value>=(previous?limit-h:limit);case'lt':return value<(previous?limit+h:limit);case'lte':return value<=(previous?limit+h:limit);default:return false;}}
+ function sources(config,data={}){const result=[],seen=new Set();const add=(ref,label)=>{const id=key(ref);if(!seen.has(id)){seen.add(id);result.push({...ref,id,label:label+' · '+labels[ref.metric]+(ref.unit?' ('+ref.unit+')':''),type:ref.metric==='LightLevel'?'enum':boolean.has(ref.metric)?'boolean':'number'});}};
   const sensorSources=(d,row,area,base)=>{
-   for(const b of d.bthome||[]){const group=row?.bthome?.find(g=>g.id===b.id&&g.deviceComponent===b.deviceComponent);for(const r of group?.readings||[]){const types={temperature:'CurrentTemperature',humidity:'CurrentRelativeHumidity',lux:'CurrentAmbientLightLevel',battery:'BatteryLevel',motion:'MotionDetected',contact:'ContactSensorState'},metrics=new Set([...Object.keys(r.values||{}),...types[r.type]?[types[r.type]]:[],...r.metric&&Object.hasOwn(labels,r.metric)?[r.metric]:[]]);for(const metric of metrics)if(Object.hasOwn(labels,metric))add({area,deviceId:d.id,sensorId:b.id,component:r.component,metric},base+' / '+(b.name||b.id)+' ['+b.id+'] / '+r.component);}}
+   for(const b of d.bthome||[]){const group=row?.bthome?.find(g=>g.id===b.id&&g.deviceComponent===b.deviceComponent);for(const r of group?.readings||[]){const types={temperature:'CurrentTemperature',humidity:'CurrentRelativeHumidity',lux:'CurrentAmbientLightLevel',lightLevel:'LightLevel',battery:'BatteryLevel',motion:'MotionDetected',contact:'ContactSensorState'},metrics=new Set([...Object.keys(r.values||{}),...types[r.type]?[types[r.type]]:[],...r.metric&&Object.hasOwn(labels,r.metric)?[r.metric]:[]]);for(const metric of metrics)if(Object.hasOwn(labels,metric))add({area,deviceId:d.id,sensorId:b.id,component:r.component,metric},base+' / '+(b.name||b.id)+' ['+b.id+'] / '+r.component);}}
   };
   for(const d of config.devices||[]){const row=data.devices?.find(r=>r.target&&JSON.parse(r.target)[0]===d.id);const base=d.name+' ['+d.id+']';
    for(const c of d.channels||[]){add({area:'devices',deviceId:d.id,component:c.component,metric:'On'},base+' / '+(c.name||c.component));if(c.type==='light')add({area:'devices',deviceId:d.id,component:c.component,metric:'Brightness'},base+' / '+(c.name||c.component));}
@@ -105,7 +116,7 @@
  }
  // Configured BTHome groups remain selectable while offline; native sensor IDs come from actual sources.
  function sensorChoices(config,data={}){
-  const result=[],seen=new Set(),readings=sources(config,data),metrics=new Set(['CurrentTemperature','CurrentRelativeHumidity','CurrentAmbientLightLevel','BatteryLevel','MotionDetected','ContactSensorState','AnalogValue','WindSpeed','GustSpeed','WindDirection','RainDetected','UVIndex','AirPressure','DewPoint','Precipitation','CapacitorVoltage']);
+  const result=[],seen=new Set(),readings=sources(config,data),metrics=new Set(['CurrentTemperature','CurrentRelativeHumidity','CurrentAmbientLightLevel','LightLevel','BatteryLevel','MotionDetected','ContactSensorState','AnalogValue','WindSpeed','GustSpeed','WindDirection','RainDetected','UVIndex','AirPressure','DewPoint','Precipitation','CapacitorVoltage']);
   const add=item=>{const id=JSON.stringify([item.area,item.deviceId,item.sensorId??'',item.component??'']);if(!seen.has(id)){seen.add(id);result.push(item);}};
   for(const [area,devices]of [['devices',config.devices||[]],['shading',config.shading?.devices||[]]])for(const device of devices){
    const host={area,deviceId:device.id,hostId:device.id,hostName:device.name||device.id};
@@ -121,5 +132,5 @@
  }
  function targets(config){const result=[];for(const d of config.devices||[])for(const c of (d.channels||[]).filter(c=>c.enabled!==false))for(const property of ['On',...(c.type==='light'?['Brightness']:[])])result.push({area:'devices',deviceId:d.id,component:c.component,property,label:d.name+' ['+d.id+'] / '+(c.name||c.component)+' · '+properties[property]});
   for(const d of config.shading?.devices||[])for(const property of ['position',...(d.deviceType!=='roller'?['slatPosition']:[]),...(d.sunAutomation?.enabled?['auto','pause']:[]),...(d.deviceType!=='roller'&&d.windProtection===true?['wind']:[])])result.push({area:'shading',deviceId:d.id,property,label:d.name+' ['+d.id+'] · '+properties[property]});return result;}
- return {validate,validateCondition,conditionLeaves,conditionSources,dewPoint,observation,compare,sources,sensorChoices,scopeMatches,sourceReading,targets,labels,properties,boolean,key,mode,scheduleActive,actions};
+ return {validate,validateCondition,conditionLeaves,conditionSources,dewPoint,observation,compare,sources,sensorChoices,scopeMatches,sourceReading,targets,labels,properties,boolean,lightLevels,key,mode,scheduleActive,actions};
 });

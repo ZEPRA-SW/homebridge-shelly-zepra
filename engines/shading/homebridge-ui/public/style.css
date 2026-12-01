@@ -142,3 +142,11 @@ html[data-raffstore-theme=light] #raffstore-app .chip.active{background:#dcefe1;
 html[data-raffstore-theme=light] #raffstore-app .chip.alarm{background:#fde3e3;color:#952525}
 html[data-raffstore-theme=light] #raffstore-app .chip.pending{background:#eae1f4;color:#613580}
 html[data-raffstore-theme=light] #raffstore-app .chip.ready{background:#dfeaf6;color:#265477}
+
+.device-connection{border:1px solid var(--line);border-radius:8px;margin:12px 0;padding:12px;min-width:0}
+.device-connection label{display:block;margin-bottom:8px}
+.device-connection select{display:block;max-width:100%}
+.device-connection small{display:block;margin:6px 0}
+.device-connection .connection-checkbox{display:flex;gap:8px;align-items:center}
+.device-connection .connection-checkbox input[type=checkbox]{width:auto}
+.device-connection span[role=status]{margin-inline-start:8px}

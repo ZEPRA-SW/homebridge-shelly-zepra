@@ -1635,6 +1635,23 @@
     "Die WS90 sendet etwa alle 9 Sekunden. Standardmäßig gelten Messwerte nach 120 Sekunden als veraltet.": "La WS90 transmite aproximadamente cada 9 segundos. Por defecto, las lecturas se consideran obsoletas después de 120 segundos."
   }
 };
+ const lightLevelLabels = {
+  'Helligkeitsstufe': ['Light level', 'Niveau de luminosité', 'Nivel de luz'],
+  'Dunkel': ['Dark', 'Sombre', 'Oscuro'],
+  'Dämmerung': ['Twilight', 'Pénombre', 'Penumbra'],
+  'Hell': ['Bright', 'Clair', 'Luminoso'],
+  'Shelly BLU Motion ZB': ['Shelly BLU Motion ZB', 'Shelly BLU Motion ZB', 'Shelly BLU Motion ZB'],
+  'Der BLU Motion ZB meldet die Helligkeitsstufen Dunkel, Dämmerung und Hell. Es wird kein Lux-Wert übertragen.': ['The BLU Motion ZB reports the light levels Dark, Twilight and Bright. No lux value is transmitted.', 'Le BLU Motion ZB indique les niveaux de luminosité Sombre, Pénombre et Clair. Aucune valeur en lux n’est transmise.', 'El BLU Motion ZB informa de los niveles de luz Oscuro, Penumbra y Luminoso. No transmite un valor en lux.'],
+ };
+ for(const [key,translations] of Object.entries(lightLevelLabels)){
+  catalogs.de[key]=key;
+  for(const [index,language] of ['en','fr','es'].entries())catalogs[language][key]=translations[index];
+ }
+ const scheduledRebootHint = 'Homebridge muss zur gewählten Zeit laufen. Neustart und zugehörige Geräteprüfungen laufen bei WebSocket über WebSocket. Bei Matter und HTTP nutzen sie gezielte HTTP-Anfragen. Status und Bedienung bleiben beim gewählten Verbindungsweg.';
+ catalogs.de[scheduledRebootHint] = scheduledRebootHint;
+ catalogs.en[scheduledRebootHint] = 'Homebridge must be running at the selected time. The reboot and its device checks use WebSocket when selected. With Matter or HTTP, they make targeted HTTP requests. Status and control still use the selected connection method.';
+ catalogs.fr[scheduledRebootHint] = 'Homebridge doit fonctionner à l’heure choisie. Le redémarrage et ses vérifications utilisent WebSocket si ce mode est sélectionné. Avec Matter ou HTTP, ils utilisent des requêtes HTTP ciblées. L’état et les commandes continuent d’utiliser la connexion choisie.';
+ catalogs.es[scheduledRebootHint] = 'Homebridge debe estar funcionando a la hora elegida. El reinicio y sus comprobaciones usan WebSocket si se selecciona ese modo. Con Matter o HTTP, usan solicitudes HTTP específicas. El estado y el control siguen usando la conexión elegida.';
  const normalizeLanguage=language=>['de','en','fr','es'].includes(language)?language:'de';
  const locale=language=>({de:'de-DE',en:'en-GB',fr:'fr-FR',es:'es-ES'}[normalizeLanguage(language)]);
  const fill=(text,values)=>text.replace(/\{(\w+)\}/g,(whole,key)=>Object.hasOwn(values,key)?String(values[key]):whole);

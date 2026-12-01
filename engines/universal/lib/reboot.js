@@ -25,7 +25,15 @@ class RebootScheduler {
         catch {await fs.unlink(temp).catch(()=>{});this.log.error(d.name+': Neustart ausgelassen, Zeitplan konnte nicht gespeichert werden.');continue;}
         const due=()=>{const n=stamp(this.now());return !this.stopped&&n.day===current.day&&n.time===current.time;};
         if(!due())continue;
-        try {await unit.client.reboot(due);this.log.info(d.name+': geplanter Neustart angefordert.');}
+        try {
+          const attempt = (unit.writeTail ?? Promise.resolve()).then(async () => {
+            if (!due()) return false;
+            await (unit.maintenanceClient ?? unit.client).reboot(due);
+            return true;
+          });
+          unit.writeTail = attempt.catch(() => {});
+          if (await attempt) this.log.info(d.name+': geplanter Neustart angefordert.');
+        }
         catch(e){this.log.warn(d.name+': geplanter Neustart fehlgeschlagen: '+e.message);}
       }
     } finally {this.busy=false;}

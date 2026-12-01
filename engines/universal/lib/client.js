@@ -3,6 +3,7 @@ const { createHash, randomBytes } = require('node:crypto');
 const { hostURL, matches } = require('./config');
 const {diagnosedError}=require('../../shading/lib/rpc-diagnostics');
 const {KEY:VIRTUAL_KEY,canWrite}=require('./virtual');
+const {readTimeoutMs,httpTimeoutMs}=require('../../../lib/local-read-timeout');
 const sha = s => createHash('sha256').update(s).digest('hex');
 const RPC_WRITES = /^(?:(Switch|Light|RGB|RGBW|CCT|Boolean)\.Set|Button\.Trigger|Thermostat\.SetConfig)$/;
 const RPC_READS = /^(Shelly\.(GetDeviceInfo|GetStatus|GetConfig|GetComponents)|BTHome(Device|Sensor)\.(GetConfig|GetStatus|GetKnownObjects))$/;
@@ -19,6 +20,7 @@ function digestHeader(a, uri, opaque) {
 }
 class Client {
   constructor(config, fetcher = fetch, options = {}) {
+    readTimeoutMs(config);
     this.config = config; this.base = hostURL(config.host); this.fetcher = fetcher;
     this.clock=options.now??(()=>performance.now());this.settingsCache=null;this.identitySignature=null;
     this.sequence = 0; this.count = 0; this.challenge = null; this.tail = Promise.resolve();
@@ -26,11 +28,12 @@ class Client {
   queue(fn) { const p = this.tail.then(fn); this.tail = p.catch(() => {}); return p; }
   async http(path, body) {
     const method = body ? 'POST' : 'GET';
+    const timeoutMs = httpTimeoutMs(this.config,path,body);
     for (let attempt = 0; attempt < 2; attempt++) {
       const headers = {'Content-Type': 'application/json'};
       if (this.gen === 1 && this.config.password) headers.Authorization = 'Basic ' + Buffer.from((this.config.username || 'admin') + ':' + this.config.password).toString('base64');
       else if (this.challenge) headers.Authorization = digestHeader(digest(this.challenge, this.config.password, method, path, ++this.count), path, this.challenge.opaque);
-      let r;const started=performance.now(),signal=AbortSignal.timeout(8000),context={method:body?.method??method+' '+new URL(path,this.base).pathname,operation:body?.method??method+' '+new URL(path,this.base).pathname,host:this.base.host,timeoutMs:8000,attempt:attempt+1};
+      let r;const started=performance.now(),signal=AbortSignal.timeout(timeoutMs),context={method:body?.method??method+' '+new URL(path,this.base).pathname,operation:body?.method??method+' '+new URL(path,this.base).pathname,host:this.base.host,timeoutMs,attempt:attempt+1};
       const diagnose=(error,phase)=>diagnosedError(error,{...context,elapsedMs:Math.round(performance.now()-started),phase},signal);
       const readBody=async(json=false)=>{try{return await (json?r.json():r.arrayBuffer());}catch(error){throw diagnose(error,'response-body');}};
       try { r = await this.fetcher(new URL(path, this.base), {method, headers, ...(body ? {body: JSON.stringify(body)} : {}), signal, redirect: 'error'}); }

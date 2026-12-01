@@ -2,11 +2,11 @@
 
 [![Verified by Homebridge](https://img.shields.io/badge/homebridge-verified-blueviolet?color=%23491F59&style=for-the-badge&logoColor=%23FFFFFF&logo=homebridge)](https://github.com/homebridge/homebridge/wiki/Verified-Plugins)
 
-Shelly ZEPRA brings supported Shelly devices and solar shading into one Homebridge bridge. It provides separate device dashboards, local Scene automation with dew-point calculation, and a shared queue for Shelly Cloud requests.
+Shelly ZEPRA brings supported Shelly devices and solar shading into Apple Home through Homebridge. Choose local HTTP, WebSocket or Matter for each compatible device. The plugin also provides device dashboards, local Scene automation with dew-point calculation, and a shared queue for Shelly Cloud requests.
 
 **Your Shellys in your language: Deutsch · English · Français · Español.** The four languages cover the entire interface — device settings, live status, shading, Scenes, help texts and event history — with one shared language selection.
 
-**Version `1.2.8` — Consistent Homebridge light/dark appearance with readable controls, status values and Scene editors; retains the local polling improvements from 1.2.7.** Device and firmware capabilities vary. The latest Scene stages and reset behavior have automated coverage, but still need live device testing. Verified by Homebridge. This does not imply Shelly endorsement or testing of every device model.
+**Version 2.0.1.** See the [upgrade and migration guide](MIGRATION.md) before updating an existing installation.
 
 ## Features
 
@@ -14,6 +14,7 @@ Shelly ZEPRA brings supported Shelly devices and solar shading into one Homebrid
 - **Solar automation:** per-device orientation, independent left/right sun limits, signed start/end offsets, adjustable slat update interval and minimum change, and a configurable end position.
 - **Manual control and protection:** automatic pause, optional wind-alarm controls for blinds, global controls and restoration after a wind alarm. Height and slat commands use the existing movement queue and position feedback.
 - **Other Shelly devices:** supported relays, plugs, lights, inputs, energy meters, add-ons and BTHome readings, grouped by device model and channel. Plus 1 Mini, Pro 3EM and Pro 3EM-400 have separate model selections.
+- **Connection monitor:** view reachability, recent device updates and supported capabilities. Compare measured operation duration, timeouts and other errors per device and transport.
 - **Four complete interface languages:** German, English, French and Spanish throughout all device areas and Scenes.
 - **Scenes:** nested AND/OR conditions, confirmation durations, schedules, ordered actions, delays and intermediate conditions with timeouts.
 - **Current source feedback:** read-only sensor values, On/Off states, dim levels and cover feedback below the chosen Scene measurement; stale or unavailable feedback is clearly marked.
@@ -26,7 +27,7 @@ Devices are added manually; there is no automatic discovery. The plugin does not
 
 ## Requirements
 
-The package declares Node.js 22, 24 or 26 and Homebridge 1.8+ or 2.x. The tested combinations are listed under [Testing](#testing).
+The package requires Node.js 22.13 or later in the 22 line, Node.js 24 or 26, and Homebridge 1.8+ or 2.x. The [upgrade and migration guide](MIGRATION.md) lists the tested combinations. Matter requires a ZEPRA child bridge and a local network that allows Matter discovery and IPv6 communication between Homebridge and the device.
 
 For local access, Homebridge must be able to reach each device. Enter its host and the expected Shelly hardware ID; the permanent plugin ID is a separate identifier and should remain stable after pairing. For cloud access, enter the appropriate Shelly Cloud server, key and device ID for each device. Different cloud servers and keys are supported.
 
@@ -44,19 +45,40 @@ Shading requires original Shelly firmware with the Gen2+ Cover RPC interface, co
 
 Gen1 cover control, including Shelly 2.5 in roller mode, is not supported by the shading engine. A Shelly 2.5 may still be used as a supported general relay in relay mode. The general-device engine deliberately excludes cover profiles.
 
-Cloud access has additional restrictions: thermostat control, virtual components, button events and scheduled device reboots are not equivalent to their local counterparts. Supported functions depend on the model, firmware and data provided by Shelly Cloud. Matter commissioning, a Matter server and a dedicated iPhone app are not implemented.
+Cloud access has additional restrictions: thermostat control, virtual components, button events and scheduled device reboots are not equivalent to their local counterparts. Supported functions depend on the model, firmware and data provided by Shelly Cloud.
+
+## Connection methods
+
+| Method | When to use it |
+| --- | --- |
+| **HTTP** | Default for existing local devices. Uses periodic status reads and remains the local option for supported Gen1 devices. |
+| **WebSocket** | For compatible Gen2 and newer Shellys. Homebridge opens a direct local RPC connection for commands and live status updates. The Shelly setting **Outbound WebSocket** can stay off. [Shelly RPC channels](https://shelly-api-docs.shelly.cloud/gen2/General/RPCChannels/#websocket) |
+| **Matter** | For eligible models and firmware that expose the configured device functions. ZEPRA pairs with the Shelly as a local Matter controller and publishes the accessories to Apple Home through Homebridge/HomeKit. [Shelly Matter documentation](https://shelly-api-docs.shelly.cloud/gen2/ComponentsAndServices/Matter/) |
+| **Shelly Cloud** | For devices configured with a Shelly Cloud server, key and device ID. The existing cloud connection and request queue remain available. |
+
+V2 supports Matter shade height, tilt where verified, and a compatible single on/off channel. Use WebSocket or HTTP for devices that need dimming, energy readings or BTHome. A Venetian blind without Matter tilt can use height-only control after confirmation if its configuration permits it.
+
+Choose **Connection method** in the device settings. Save and restart the ZEPRA child bridge to apply the change. During ordinary WebSocket and Matter operation, status and commands use the selected connection. Explicit device checks and Matter setup can use local HTTP. When the optional daily restart is enabled, it uses HTTP for HTTP and Matter devices and WebSocket for WebSocket devices.
+
+### Pair a Shelly with Matter
+
+1. In ZEPRA, add the Shelly with its local host and Shelly hardware ID, save it and restart the ZEPRA child bridge. Run **Check device** in its settings.
+2. Enable Matter on the Shelly and open its pairing window. For a Shelly already paired to another controller, use that controller to open an additional pairing window and obtain a fresh code.
+3. Open **Connections**, choose the device in Matter setup and enter its manual pairing code. Once the available functions have been verified, choose **Matter** in the device settings, save and restart the child bridge.
+
+An existing ZEPRA installation can keep the same device entries, permanent IDs and Apple Home accessories when changing transports. Keep the existing bridge paired in Apple Home. Matter pairing adds the Shelly to ZEPRA's controller separately.
 
 ## Installation
 
-Install **homebridge-shelly-zepra** from the **Plugins** tab in Homebridge UI. Search for the exact package name, install it, then restart Homebridge through the web interface. New-package search indexing may take time.
+Install **homebridge-shelly-zepra 2.0.1** using [INSTALLATION.md](INSTALLATION.md). Existing installations should first read the [upgrade and migration guide](MIGRATION.md).
 
-The package is also available on [npm](https://www.npmjs.com/package/homebridge-shelly-zepra). For manual installation, download the `homebridge-shelly-zepra-1.2.8.tgz` asset from the [GitHub release](https://github.com/ZEPRA-SW/homebridge-shelly-zepra/releases/tag/v1.2.8) and follow [INSTALLATION.md](INSTALLATION.md).
+The package is also available on [npm](https://www.npmjs.com/package/homebridge-shelly-zepra). For manual installation of this release, use `homebridge-shelly-zepra-2.0.1.tgz` from the [GitHub release assets](https://github.com/ZEPRA-SW/homebridge-shelly-zepra/releases) and follow [INSTALLATION.md](INSTALLATION.md).
 
 The package has no installation hooks that enable or disable other plugins or rewrite the Homebridge configuration.
 
 ## Configuration
 
-Use the Homebridge plugin UI. The top-level areas are **Shading**, **Other Shelly devices**, **Scene** and **General settings**. Shading and general devices each have a separate status view and device editor.
+Use the Homebridge plugin UI. The top-level areas include **Shading**, **Other Shelly devices**, **Scene**, **General settings** and **Connections**. On collapsed device cards, the symbol shows the selected transport. Green means reachable, red means offline or stale, and white means the status is unknown. Open **Connections** for capabilities, recent updates and transport measurements.
 
 A minimal platform block is:
 
@@ -79,7 +101,7 @@ General devices are stored in `devices`; shading devices are stored in `shading.
 
 A physical Shelly cannot be configured in both device areas at the same time. Multiple cover channels of one device are configured as separate shading entries. Keep permanent plugin IDs unique and stable. A cover ID identifies a channel, not the device hardware.
 
-`pollInterval` controls status reads. It is separate from the minimum interval between automatic slat adjustments and the minimum required slat change. Raising the status interval can delay condition confirmation and position feedback. Cloud shading uses a minimum 30-second polling interval.
+`pollInterval` controls regular status reads for HTTP and Cloud devices. It is separate from the minimum interval between automatic slat adjustments and the minimum required slat change. Raising the status interval can delay condition confirmation and position feedback. Cloud shading uses a minimum 30-second polling interval.
 
 ### HomeKit visibility and pairing
 
@@ -98,6 +120,14 @@ Add sensor mappings directly to the existing device under **Shading → Devices 
 This extension supports local read-only measurements and contact/motion states. BTHome button event streaming on shading hosts is not implemented; existing general-device button support is unchanged. Hiding the shading device from HomeKit also hides its attached sensor accessories while retaining plugin status and Scenes.
 
 Scene source devices are grouped by device category, with Pro devices in their own categories, and sorted by name within each category. Stored device IDs, sources and Scene settings remain unchanged. A separate **Sensors** group lists configured BTHome groups, including the WS90, and available native/Add-on sensor components directly. Select the sensor first, then its measurement; the existing Shelly host and sensor ID are assigned automatically. For direct sensors, selecting a measurement sets the appropriate numeric or state comparison. Configured BTHome groups remain visible while offline without inventing readings. Direct sensor measurement names appear first, followed by their component ID. A read-only information line displays the current value or state using existing cached status updates. It never copies the live value into a condition threshold or changes an action. Missing, faulty, stale or future-dated feedback is unavailable.
+
+## Shelly BLU Motion ZB
+
+The BLU Motion ZB sends a BTHome **light level** (`0x64`): **Dark**, **Twilight** or **Bright**. It does not send the original BLU Motion's Lux object through this interface. The plugin displays the named levels in both device status areas and offers them as state conditions in Scenes. No Lux values are inferred. Existing BLU Motion Lux readings are unchanged.
+
+When the host confirms model ID 5 for the original BLU Motion, its unsupported light-level component is omitted from status, available Scene sources and HomeKit services. Lux, motion and battery remain available. This uses the host-reported model identity, so older plugin selections for a BLU Motion ZB continue to work. No component is deleted on the Shelly.
+
+Keep the existing sensor ID and BTHome device component on its Shelly host. Existing generic or BLU Motion mappings decode the new object automatically; **Shelly BLU Motion ZB** is also available in the sensor model list. Missing, invalid and stale levels remain unavailable. This uses the host's configured BTHome interface and does not add a Zigbee coordinator. The level is available as a read-only custom HomeKit sensor value; Apple Home may not display custom sensor values, so use the plugin status and Scenes for the named states. See the [official Shelly specification](https://shelly-api-docs.shelly.cloud/docs-ble/Devices/BLU_ZB/BluMotionZB/).
 
 ## Ecowitt WS90 Powered by Shelly
 
@@ -176,30 +206,15 @@ The new ZEPRA child bridge must be paired in Apple Home. Room assignments, scene
 
 ## Testing
 
-The UI-only 1.2.8 update passed **197 light-mode and 196 dark-mode browser checks**, plus **45 theme-fallback checks** and **16 installation-default checks**, with simulated Homebridge host styles, both embedded areas, Scene editing, text contrast and desktop/mobile layouts. Syntax and package metadata checks also passed. These tests use Node 26.13.0 and Microsoft Edge; live Homebridge display confirmation remains a user test.
-
-Earlier validation of the unchanged transport/automation baseline and existing features passed:
-
-- **649 automated tests** with Node 24.22.1 / Homebridge 1.11.1 and Node 26.13.0 / Homebridge 2.5.0.
-- **16 new-installation/defaults browser checks**, including an overseas Homebridge zone with a different browser zone, blank site fields, zero coordinates, conditional requirements, saved settings, four-language help and mobile layout.
-- **170 combined browser checks** before the additional 1.2.8 theme checks, using simulated Homebridge UI data, including desktop/mobile layout and the Homebridge URL/CSP restrictions.
-- **70 Add-on editor checks**, plus four-language analog-status and dew-point editor/preview checks, including missing/faulty/stale samples and mobile layout.
-- **189 WS90 browser checks** across all four languages, covering the complete decoder/status/UI path, weather values and units, sensor identity, stale/fault handling, source timestamps and mobile layout.
-- **169 shading-BTHome browser checks** across all four languages for sensor mappings on shading hosts, grouped Scene source selection, stable device IDs, Save validation and independent sensor freshness.
-- **180 direct-sensor browser checks** across all four languages for station-to-measurement selection, automatic host assignment, matching state/numeric comparisons, offline choices, duplicate IDs and stable saved scenes.
-- **273 current-feedback browser checks** across all four languages for values and states, units, currentness, false/zero, status refresh, unchanged thresholds/actions and desktop/mobile display.
-
-Tests include real Homebridge/HAP libraries and the existing movement controller with simulated transport. They are not proof of live operation across every listed device, firmware or cloud account. Live validation of the latest Scene stages and reset behavior remains outstanding.
+All 757 automated tests pass locally with real Homebridge/HAP libraries under Node.js 22, 24 and 26 against Homebridge 1 and 2. The CI workflow is configured to run this matrix on Linux. Browser checks cover both themes, mobile layouts, all four interface languages, the connection monitor, archived period exports, retention, counter reset, BLU Motion ZB and ordinary Firefox/Chromium downloads inside the Homebridge frame. Simulated transport and filesystem tests do not establish fault-free operation on every device or firmware. Live read-only checks covered the two BLU Motion models and archive/reset persistence; the longer on-device monitoring test remains ongoing.
 
 For development:
 
 ```bash
-npm install
-npm test
+npm ci --ignore-scripts
 npm run check
+npm test
 ```
-
-The browser suites are `node test/ui-browser.cjs`, `node test/scenes-i18n-browser.cjs`, `node test/addon-ui-browser.cjs`, `node test/addon-overview-browser.cjs` and `node test/scene-dewpoint-browser.cjs` and `node test/ws90-browser.cjs` and `node test/shading-bthome-browser.cjs` and `node test/scene-sensor-choices-browser.cjs` and `node test/scene-current-reading-browser.cjs`. They use Microsoft Edge by default. For bundled Chromium, install it with `npx playwright install chromium`, set the `PLAYWRIGHT_CHANNEL` environment variable to `bundled`, then run the suite. The CI workflow uses bundled Chromium. The GitHub CI matrix additionally checks Node 22, 24 and 26 against both installed Homebridge versions. Node 22 has not been validated locally.
 
 ## Feedback, suggestions and bug reports
 
@@ -213,12 +228,24 @@ Do not post cloud keys, passwords, full Homebridge backups or unredacted configu
 
 [MIT](LICENSE).
 
-## Local polling and timeout observation
+## Connection measurements
+
+**Connections** records measured operations, timeouts, other errors and average operation duration per device and transport, including failed operations. It also shows when state was last reported. The measured duration covers a transport operation. Time to visible feedback in Apple Home and time to physical movement can be measured separately on site.
+
+Sort the connection list by device, connection method or status. Open a device by name to see its readings and previous measurement windows. The current CSV export includes measurements and history for all listed devices, including the actual start and last completed measurement time. Dates use the displayed browser time zone. Firefox opens the named CSV file through a new tab; a persistent download link and text/copy alternatives remain available.
+
+In **Connections**, choose measurement retention from **1 to 90 days**, with **30 days** as the default. The preference persists without a bridge restart. Reducing retention permanently limits the available older measurements; increasing it does not recover removed data. Cleanup removes complete expired UTC day files; a partly retained file can occupy up to one additional day on disk, while reports enforce the selected cutoff. The archive stores minute aggregates of completed local transport operations: identity/endpoint, counts and durations, without request or response payloads, sensor values or credentials. Completed days are compressed.
+
+Choose a start and end for **Period CSV** to export recorded measurements at minute resolution. Completion minutes are selected from the start up to, but excluding, the end. The export identifies the requested interval and the actual available measurements. It does not attach current device states to historical periods. Archive data starts when this update is installed; older aggregate comparison windows cannot be split retrospectively into arbitrary periods. **Reset counters** starts a new current measurement window while keeping this archive and leaving device connections and controls unchanged.
+
+For a transport comparison, first collect an HTTP baseline and then use a compatible alternative under similar conditions. Compare timeouts relative to the number of measured operations and account for the different mix of reads, commands and connection maintenance. The monitor retains the last measurement window for each transport across restarts. Long-term results depend on the devices, firmware and local network.
+
+### Local HTTP polling
 
 Local cover polling verifies the hardware ID once per read-only batch and always requests live position feedback. Local configuration/settings may be reused for up to 60 seconds; they are invalidated after failures, relevant identity/firmware/profile changes and plugin-issued mutations/reboots. External configuration changes may therefore take up to one minute to appear. General-device status and BTHome measurement timestamps remain fresh and are not extended by a configuration cache.
 
-Every movement, output or reboot command still verifies the expected device freshly. Mutations are never automatically replayed. The existing eight-second request deadline remains unchanged. Safe cover reads retain at most one retry; unsuccessful reads remain unavailable rather than being presented as live cached status.
+For local HTTP, movement, output and reboot commands verify the expected device. Control commands use a single attempt. In **General settings**, the **Local read timeout (seconds)** is 15 by default and accepts whole numbers from 8 to 60. It applies to explicitly supported local HTTP and WebSocket reads, including identity checks before a command. The actual write request and WebSocket connection opening retain their eight-second limits. Safe HTTP cover reads may retry once. Unsuccessful reads are shown as unavailable. Longer read deadlines also mean a failed read can hold the device queue longer; they do not repair lost connections, Matter availability or cloud rate limits. Restart the child bridge after changing this setting.
 
 Recurring local polling is spread using a deterministic per-device delay of up to 15% of the configured interval, capped at three seconds, after each completed poll. It never polls earlier than requested. The initial poll is immediate. Cloud polling and shared cloud scheduling are unchanged.
 
-This reduces local request volume; it is not proof that the underlying network/device timeout cause has been resolved. For a practical comparison, keep the configured status interval and other polling systems unchanged, run the update for about 24 hours and compare logs and actual control behavior. General-device timeout logs now identify the failed request and whether it failed while requesting or reading the response body, without exposing credentials.
+General-device timeout logs identify the failed local HTTP request and its request or response-body phase. The log entries omit credentials.

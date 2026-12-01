@@ -43,7 +43,7 @@ test('actual status request is distinguished from preceding identity request', a
   assert.equal(error.code, 'SHELLY_TIMEOUT');
   assert.equal(error.rpcDiagnostic.method, 'Cover.GetStatus');
   assert.equal(error.rpcDiagnostic.channel, 1);
-  assert.equal(error.rpcDiagnostic.timeoutMs, 8000);
+  assert.equal(error.rpcDiagnostic.timeoutMs, 15000);
   assert.deepEqual(calls, ['Shelly.GetDeviceInfo','Cover.GetStatus','Shelly.GetDeviceInfo','Cover.GetStatus']);
   assert.equal(error.rpcDiagnostic.readAttempt, 2);
 });

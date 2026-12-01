@@ -1,4 +1,8 @@
 /* Theme belongs to the plugin container, never the Homebridge dialog/body. */
+#zepra-app .connection-retention-row{display:grid;grid-template-columns:minmax(0,150px) max-content;align-items:end;gap:12px}
+#zepra-app .connection-retention-row .connection-retention-label{display:flex;flex-direction:column;gap:8px;min-width:0;margin:0}
+#zepra-app .connection-retention-row .connection-retention-control{box-sizing:border-box;height:48px;min-height:48px;min-width:0;width:100%;margin:0;padding:10px 12px;font:inherit;line-height:1.5;color:var(--z-text);background:var(--z-field);border:1px solid var(--z-border);border-radius:8px}
+#zepra-app .connection-retention-row>button.connection-retention-control{display:inline-flex;align-items:center;justify-content:center;white-space:nowrap}
 #zepra-app{--z-text:#e9edf6;--z-bg:#202124;--z-muted:#b4bfd3;--z-line:#495063;--z-border:#596174;--z-field:#303641;--z-selected:#60458b;--z-purple:#ad88f5;--z-error-bg:#652f33;--z-error:#ffb3a5;--z-panel:#252b34;--z-branch:#8064ac}
 #zepra-app[data-zepra-theme=light]{--z-text:#212331;--z-bg:#fff;--z-muted:#566176;--z-line:#aab2c1;--z-border:#8994a7;--z-field:#f0f2f6;--z-selected:#60458b;--z-purple:#703ba4;--z-error-bg:#fff0f0;--z-error:#a32525;--z-panel:#f7f8fb;--z-branch:#8064ac}
 #zepra-app{font-family:system-ui,sans-serif;line-height:1.5;box-sizing:border-box;padding:20px;color:var(--z-text);background:var(--z-bg);color-scheme:dark}#zepra-app[data-zepra-theme=light]{color-scheme:light}#zepra-app h1{margin:0 0 6px}#zepra-app header p{color:var(--z-muted);margin:0 0 20px}#zepra-app nav{display:flex;gap:10px;flex-wrap:wrap;border-bottom:1px solid var(--z-line);padding-bottom:14px;margin-bottom:12px}#zepra-app button{font:inherit;border:1px solid var(--z-border);background:var(--z-field);border-radius:10px;color:inherit;padding:12px 18px;cursor:pointer}#zepra-app button.selected{background:var(--z-selected);border-color:var(--z-purple)}#zepra-app iframe{border:0;width:100%;min-height:900px;display:block}#zepra-app iframe[hidden]{display:none}#suite-message{padding:12px;background:var(--z-error-bg);border-radius:8px}@media(max-width:500px){#zepra-app{padding:10px}#zepra-app nav button{flex:1;padding:10px}}
@@ -24,3 +28,49 @@
 #zepra-app button:focus-visible,#zepra-app input:focus-visible,#zepra-app select:focus-visible,#zepra-app summary:focus-visible{outline:2px solid var(--z-purple);outline-offset:3px}
 #zepra-app[data-zepra-theme=light] .scene-fields input{color-scheme:light}
 #zepra-app :is(header,nav,section,form,fieldset){min-width:0}
+
+#connections-panel[hidden]{display:none}
+#connections-panel .connection-panel-section{border:1px solid var(--z-line);border-radius:10px;margin:16px 0;padding:16px}
+#connections-panel .connection-panel-section h3{margin-top:0}
+#connections-panel label:not(.connection-checkbox){display:block;max-width:480px;margin:10px 0}
+#connections-panel input:not([type=checkbox]),#connections-panel select{display:block;width:100%;color:inherit;background:var(--z-field);border:1px solid var(--z-border);border-radius:8px;padding:10px;box-sizing:border-box;font:inherit}
+#connections-panel .connection-checkbox{display:flex;align-items:center;gap:8px;margin:12px 0}
+#connections-panel .connection-checkbox input{width:20px;height:20px;accent-color:var(--z-purple);flex:none}
+#connections-panel button:disabled{cursor:default;opacity:.65}
+#connections-panel small{display:block;margin-top:8px;color:var(--z-muted)}
+#connections-panel dl{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:4px 16px}
+#connections-panel dd{margin:0}
+#connections-panel .connection-monitor-layout{container:connection-monitor / inline-size}
+#connections-panel .connection-monitor-layout table{border-collapse:collapse;width:100%;table-layout:fixed}
+#connections-panel .connection-column-transport{width:24%}
+#connections-panel .connection-column-state{width:28%}
+#connections-panel :is(th,td){border-bottom:1px solid var(--z-line);padding:4px 8px;text-align:start;vertical-align:middle}
+#connections-panel th[data-sort]{padding:3px 4px 5px}
+#zepra-app #connections-panel .connection-sort{display:flex;align-items:center;gap:6px;width:100%;min-height:32px;padding:4px 6px;font-weight:600;text-align:start;overflow-wrap:anywhere}
+#connections-panel .connection-sort-arrow{flex:none;color:var(--z-muted)}
+#connections-panel th[aria-sort] .connection-sort-arrow{color:var(--z-purple)}
+#zepra-app #connections-panel .connection-device-toggle{display:flex;align-items:center;gap:7px;width:100%;min-height:34px;padding:3px 0;border:0;background:transparent;border-radius:5px;font-weight:600;text-align:start}
+#zepra-app #connections-panel .connection-device-toggle:hover{color:var(--z-purple)}
+#connections-panel .connection-device-chevron{flex:none;font-size:1.25em;color:var(--z-purple);line-height:1;padding-inline:3px}
+#connections-panel .connection-device-toggle[aria-expanded=true] .connection-device-chevron{transform:rotate(90deg)}
+#connections-panel :is(.connection-device-name,.connection-device-transport,.connection-device-state){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#connections-panel .connection-device-toggle[aria-expanded=true] .connection-device-name{white-space:normal;overflow-wrap:anywhere}
+#connections-panel .connection-device-state-short,#connections-panel .connection-device-details[hidden]{display:none}
+#connections-panel .connection-device-details td{padding:12px;background:var(--z-panel);overflow-wrap:anywhere}
+#connections-panel .connection-detail-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(9.5rem,100%),1fr));gap:10px 16px;margin:0}
+#connections-panel .connection-detail-grid dt{color:var(--z-muted);font-size:.85em}
+#connections-panel .connection-detail-grid :is([data-metric=state],[data-metric=readings],[data-metric=comparison]){grid-column:1/-1}
+#connections-panel .connection-detail-grid ul{margin:0;padding-inline-start:20px}
+#connections-panel .connection-monitor-actions{display:flex;flex-wrap:wrap;gap:10px}
+
+@container connection-monitor (max-width:36rem){
+  #connections-panel .connection-monitor-layout table{font-size:.875em}
+  #connections-panel .connection-column-transport{width:42%}
+  #connections-panel .connection-column-state{width:27%}
+  #connections-panel :is(th,td){padding-inline:5px}
+  #connections-panel th[data-sort]{padding-inline:2px}
+  #zepra-app #connections-panel .connection-sort{gap:3px;padding-inline:3px;font-size:.9em}
+  #connections-panel [data-status=offline] .connection-device-state-full{position:absolute;inline-size:1px;block-size:1px;clip-path:inset(50%);overflow:hidden}
+  #connections-panel .connection-device-state-short{display:inline}
+  #connections-panel .connection-detail-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}

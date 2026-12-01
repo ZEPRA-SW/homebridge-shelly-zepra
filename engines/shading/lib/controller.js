@@ -7,6 +7,8 @@ const moving = status => ['opening', 'closing', 'calibrating'].includes(status.s
 class CoverController {
   constructor(client, id = 0, onStatus = () => {}, debounceMs = 200, options = {}) {
     this.kind = options.kind ?? 'raffstore';
+    this.supportsTilt = options.supportsTilt !== false;
+    this.preserveSlatPosition = options.preserveSlatPosition;
     this.tag = options.tag;
     this.client = client;
     this.id = id;
@@ -37,12 +39,12 @@ class CoverController {
   async read() {
     const snapshot = typeof this.client.readCover==='function'?await this.client.readCover(this.id):null;
     const config = snapshot?snapshot.config:await this.client.call('Cover.GetConfig', { id: this.id });
-    if (this.kind === 'raffstore' && config?.slat?.enable !== true) throw new Error('Lamellensteuerung im Shelly aktivieren.');
+    if (this.kind === 'raffstore' && this.supportsTilt && config?.slat?.enable !== true) throw new Error('Lamellensteuerung im Shelly aktivieren.');
     const status = snapshot?snapshot.status:await this.client.call('Cover.GetStatus', { id: this.id });
     if (status?.pos_control !== true || !validPercent(status.current_pos)) {
       throw new Error('Shelly kalibrieren und eine bekannte Behangposition herstellen.');
     }
-    if (this.kind === 'raffstore' && !validPercent(status.slat_pos)) throw new Error('Shelly meldet keine gültige Lamellenposition.');
+    if (this.kind === 'raffstore' && this.supportsTilt && !validPercent(status.slat_pos)) throw new Error('Shelly meldet keine gültige Lamellenposition.');
     if (status.errors?.length) throw new Error('Shelly meldet: ' + status.errors.join(', '));
     this.lastStatus = { ...status };
     this.onStatus(status);
@@ -81,7 +83,10 @@ class CoverController {
     if (!height) return;
     if (moving(status)) {
       height.seenMoving = true;
-      if (validPercent(status.target_pos) && Math.abs(status.target_pos - height.pos) > this.tolerance) {
+      if (!validPercent(status.target_pos)) return;
+      if (Math.abs(status.target_pos - height.pos) <= this.tolerance) {
+        height.targetConfirmed = true;
+      } else if (height.targetConfirmed || status.target_pos !== height.previousCachedTarget) {
         this.heightTarget = null;
         this.clearDeferred(new Error('Fahrziel wurde extern geändert; wartende Lamellenstellung verworfen.'));
         return true;
@@ -103,16 +108,30 @@ class CoverController {
       return;
     }
     if (Object.keys(this.pending).length || moving(status)) return;
+    if (waiting.restoreOnArrival && status.state !== 'stopped') return;
     if (validPercent(waiting.expectedPos) && Math.abs(status.current_pos - waiting.expectedPos) <= this.tolerance) {
       this.waitingSlat = null;
-      if (this.client.separateSlatCommands === true && Math.abs(status.slat_pos - waiting.value) <= this.tolerance) return;
-      await this.performMove({ slat_pos: waiting.value }, waiting.allowed, waiting.origin);
+      if (!waiting.restoreOnArrival && this.client.separateSlatCommands === true &&
+          Math.abs(status.slat_pos - waiting.value) <= this.tolerance) return;
+      // The command path reads once more. Discard the correction if the cover
+      // moved or received another local height request in the meantime.
+      const allowed = waiting.restoreOnArrival ? () => waiting.allowed() &&
+        this.lastStatus?.state === 'stopped' && Math.abs(this.lastStatus.current_pos - waiting.expectedPos) <= this.tolerance &&
+        !this.waitingMove && !Object.keys(this.pending).length : waiting.allowed;
+      await this.performMove({ slat_pos: waiting.value }, allowed, waiting.origin);
     } else if (!this.heightTarget) {
       this.clearDeferred(new Error('Behang-Sollwert nicht bestätigt; Lamellenbefehl verworfen.'));
     }
   }
   motionBusy() { return this.submitting || !!this.heightTarget || moving(this.lastStatus ?? {}); }
   bufferMove(target, allowed, origin) {
+    if (origin === 'apple-home' && this.preserveSlatPosition === true) {
+      const activeTarget = this.waitingMove?.target.pos ?? this.heightTarget?.pos;
+      if (target.pos === activeTarget && target.slat_pos === undefined) return;
+      if (target.slat_pos === undefined && this.waitingSlat) {
+        target = { ...target, slat_pos: this.waitingSlat.value };
+      }
+    }
     this.waitingMove = { target: { ...this.waitingMove?.target, ...target }, allowed, origin,
       expiresAt: this.clock() + this.waitTimeout };
     this.clearDeferred();
@@ -120,7 +139,7 @@ class CoverController {
   set(field, value) {
     if (this.disposed) return Promise.reject(new Error('Plugin wurde beendet.'));
     if (this.windAlarm) return Promise.reject(new Error('Windalarm aktiv: Bedienung gesperrt.'));
-    if (!['pos', 'slat_pos'].includes(field) || !validPercent(value) || (field === 'slat_pos' && this.kind === 'roller')) {
+    if (!['pos', 'slat_pos'].includes(field) || !validPercent(value) || (field === 'slat_pos' && (this.kind === 'roller' || !this.supportsTilt))) {
       return Promise.reject(new Error('Ungültiger Positionswert.'));
     }
     if (field === 'pos' && (this.submitting || moving(this.lastStatus ?? {}))) {
@@ -157,7 +176,7 @@ class CoverController {
     if (this.windAlarm) throw new Error('Windalarm aktiv: Fahrbefehl gesperrt.');
     if (!Object.keys(target).length || Object.entries(target).some(([key, value]) =>
       !['pos', 'slat_pos'].includes(key) || !validPercent(value) ||
-      (this.kind === 'roller' && key === 'slat_pos'))) throw new Error('Ungültiger Fahrbefehl.');
+      ((this.kind === 'roller' || !this.supportsTilt) && key === 'slat_pos'))) throw new Error('Ungültiger Fahrbefehl.');
     const generation = this.commandGeneration;
     this.submitting = true;
     try {
@@ -178,25 +197,33 @@ class CoverController {
         return;
       }
       const params = { id: this.id, ...target };
-      const separate = this.kind === 'raffstore' && this.client.separateSlatCommands === true && params.pos !== undefined;
-      const deferredSlat = separate ? params.slat_pos ?? this.waitingSlat?.value ?? status.slat_pos : undefined;
+      const tiltWithHeight = this.kind === 'raffstore' && this.supportsTilt && params.pos !== undefined;
+      const manual = origin === 'apple-home';
+      const restoreOnArrival = tiltWithHeight && manual && this.preserveSlatPosition === true;
+      const preserveImplicitly = !manual || this.preserveSlatPosition === undefined;
+      const separate = tiltWithHeight && (restoreOnArrival || this.client.separateSlatCommands === true);
+      const requestedSlat = params.slat_pos ?? this.waitingSlat?.value;
+      const positionChanges = tiltWithHeight && Math.abs(params.pos - status.current_pos) > 0.001;
+      const fallbackSlat = preserveImplicitly || (restoreOnArrival && positionChanges) ? status.slat_pos : undefined;
+      const finalSlat = tiltWithHeight ? requestedSlat ?? fallbackSlat : undefined;
       if (separate) delete params.slat_pos;
-      if (!separate && this.kind === 'raffstore' && params.pos !== undefined && params.slat_pos === undefined) {
-        params.slat_pos = this.waitingSlat?.value ?? status.slat_pos;
-      }
+      else if (validPercent(finalSlat)) params.slat_pos = finalSlat;
       if (this.tag) params.tag = this.tag;
       if (params.pos !== undefined) {
         this.clearDeferred();
-        this.heightTarget = { pos: params.pos, slat_pos: separate ? deferredSlat : params.slat_pos, startedAt: this.clock(), seenMoving: false };
+        this.heightTarget = {
+          pos: params.pos, slat_pos: finalSlat, startedAt: this.clock(), seenMoving: false,
+          previousCachedTarget: restoreOnArrival && this.client.separateSlatCommands === true ? status.target_pos : undefined,
+        };
       }
       try { await this.client.call('Cover.GoToPosition', params, () => !this.disposed && !this.windAlarm && generation === this.commandGeneration && allowed()); }
       catch (error) {
         this.heightTarget = null; this.clearDeferred();
         throw error;
       }
-      if (separate && validPercent(deferredSlat) && !this.disposed && !this.windAlarm &&
+      if (separate && validPercent(finalSlat) && !this.disposed && !this.windAlarm &&
           generation === this.commandGeneration && allowed()) {
-        this.waitingSlat = { value: deferredSlat, expectedPos: params.pos, allowed, origin,
+        this.waitingSlat = { value: finalSlat, expectedPos: params.pos, allowed, origin, restoreOnArrival,
           expiresAt: this.heightTarget.startedAt + this.waitTimeout };
       }
       this.onCommand(origin);

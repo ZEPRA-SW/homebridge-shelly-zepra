@@ -26,3 +26,24 @@ test('reboot uses verified hardware and correct API; opt out, identity mismatch 
   }
   const c=new Client({...device(),rebootEnabled:true},async()=>new Response(JSON.stringify({mac:'112233445566'})));await assert.rejects(c.reboot(),/Geräte-ID/);
 });
+test('a restart uses HTTP maintenance after earlier output commands have drained',async t=>{
+  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'zepra-http-maintenance-'));
+  let now=new Date(2026,10,12,4,29),release;
+  const calls=[];
+  const unit={
+    config:{...device(),transport:'matter',rebootEnabled:true,rebootTime:'04:30'},
+    client:{reboot:assert.fail},
+    maintenanceClient:{async reboot(due){assert.ok(due());calls.push('http');}},
+    writeTail:new Promise(resolve=>{release=resolve;}),
+  };
+  const s=new RebootScheduler(dir,new Map([['one',unit]]),{info(){},warn:assert.fail,error:assert.fail},()=>now);
+  t.after(async()=>{s.stop();await fs.rm(dir,{recursive:true,force:true});});
+  await s.start();
+  now=new Date(2026,10,12,4,30);
+  const pending=s.tick();
+  await fs.readFile(s.file,'utf8').catch(()=>{});
+  assert.deepEqual(calls,[]);
+  release();
+  await pending;
+  assert.deepEqual(calls,['http']);
+});

@@ -1,5 +1,80 @@
 # Changelog
 
+## 2.0.1
+
+- Add local HTTP, WebSocket and supported Matter connection choices while keeping existing device identities and configuration.
+- Add archived period CSV reports, Firefox downloads, counter reset and configurable 1–90 day retention.
+- Support BLU Motion ZB light levels and omit unsupported light levels for the original BLU Motion.
+- Align the retention input and Apply button across themes, languages and mobile layouts.
+- See the migration guide for compatibility, device checks and read timeout settings.
+
+## 2.0.1-beta.10
+
+- Omit the unsupported light-level component for the original BLU Motion when the Shelly host confirms model ID 5. Keep its Lux, motion and battery readings; keep light levels for BLU Motion ZB and generic BTHome devices.
+- Remove that component from plugin status, available Scene sources and HomeKit services without deleting components on the Shelly or altering saved sensor identities.
+
+## 2.0.1-beta.9
+
+- Add a persistent, minute-resolution connection measurement archive with configurable retention from 1 to 90 days (30 by default), set directly in the connection monitor. Store counters and durations without device payloads; compress completed days.
+- Export a chosen start/end interval from recorded data. Preserve archived counters when starting a new live counter window with Reset; do not reconnect devices or change their settings.
+
+## 2.0.1-beta.8
+
+- Use named-file navigation for the Firefox CSV download link; retain the normal download route in other browsers and keep text/copy fallbacks.
+- Include measurement start and last completed measurement in the connection monitor and CSV, using the actual counter timestamps. Show the browser time zone and leave unmeasured periods unavailable.
+- Support the BLU Motion ZB BTHome light-level object as Dark, Twilight or Bright in device status and Scene conditions. Preserve the existing Lux support for the original BLU Motion without converting the new levels into invented Lux values.
+- Offer BLU Motion ZB in both sensor settings areas. Existing BTHome mappings also decode the new object without changing sensor IDs.
+- Expose the light level as a read-only custom sensor characteristic. Apple Home may not display custom sensor values; the plugin status and Scenes provide the named levels.
+- Reject missing, invalid or stale light levels as unavailable, including for Scene comparisons. No new polling loop or sensor configuration changes are introduced.
+
+## 2.0.1-beta.7
+
+- Keep a visible CSV download link available after export and provide complete CSV text and a copy option for browsers that restrict downloads. Preserve sorting, measurement history, UTF-8 and spreadsheet formula protection.
+- Add a shared local read timeout in General settings: 15 seconds by default, configurable from 8 to 60 seconds. Apply it to explicitly supported local HTTP and WebSocket reads; actual writes and WebSocket connection opening retain their eight-second limits.
+- Distinguish WebSocket read timeouts from commands with an unknown acknowledgment, and include the applied deadline and phase in timeout diagnostics. No new command retries are introduced. Matter and cloud deadlines are unchanged.
+
+## 2.0.1-beta.6
+
+- Show a compact connection list with expandable measurements and history for each device.
+
+## 2.0.1-beta.5
+
+- Keep connection-monitor labels and values readable in narrow Homebridge windows and on phones.
+- Sort the connection monitor by device, transport or state.
+- Export the connection monitor as CSV, including prior measurement windows.
+
+## 2.0.1-beta.4
+
+- Use one symbol on collapsed device settings cards to show the configured connection method and its reachability.
+- Use the same connection settings layout for shading and other Shelly devices.
+
+## 2.0.1-beta.3
+
+- Place an individual connection symbol next to the status lamp on collapsed device settings cards.
+- Show device reachability on collapsed shading settings cards.
+- Document WebSocket, Matter pairing, compatibility and transport measurements in the package README.
+
+## 2.0.1-beta.2
+
+- Show the configured connection method on collapsed device settings cards.
+
+## 2.0.1-beta
+
+- Explain the steps for adding and pairing a Matter device next to the connection method.
+
+## 2.0.0-beta.2
+
+- Place the connection method above the base fields for local device setup.
+- Keep scheduled reboots optional for each local device. Use the selected HTTP or WebSocket channel, with an isolated local HTTP maintenance call for Matter. Cover movement and wind protection still take priority.
+
+## 2.0.0-beta.1
+
+- Add optional local WebSocket and Matter transports per compatible device.
+- Keep the existing configuration, Apple Home accessory identities and HTTP/Cloud defaults on upgrade.
+- Pair eligible Matter devices in Connections while their previous transport remains active. After capability verification, select Matter in device settings.
+- Record timeouts, other errors and operation duration. Keep the last measurement window per transport across restarts.
+- Place the optional slat correction after manual height changes with the other Raffstore controls.
+
 ## 1.2.8
 
 - Honor the Homebridge light/dark preference across the shared header, general settings, Scenes and both embedded device areas.

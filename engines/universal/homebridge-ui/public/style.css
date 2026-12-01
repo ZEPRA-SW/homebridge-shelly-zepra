@@ -29,3 +29,9 @@ html[data-zepra-theme=light] #message,html[data-zepra-theme=light] .device-body>
 html[data-zepra-theme=light] .overview-status[data-state=online]{color:#196a35}
 html[data-zepra-theme=light] .overview-status[data-state=offline]{color:#a32525}
 .power-row{border-color:var(--line)}
+
+.device-connection{border:1px solid var(--line);border-radius:8px;margin:12px 0;padding:12px;min-width:0}
+.device-connection label{display:block;margin-bottom:8px}
+.device-connection select{display:block;max-width:100%}
+.device-connection small{display:block;margin:6px 0}
+.device-connection span[role=status]{margin-inline-start:8px}

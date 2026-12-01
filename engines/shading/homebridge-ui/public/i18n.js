@@ -42,5 +42,22 @@
     if (duration) return duration[1] + [' hr ', ' h ', ' h '][index] + duration[2] + ' min';
     return text;
   }
+  Object.assign(entries, {
+    'Neustart und zugehörige Geräteprüfungen laufen bei WebSocket über WebSocket. Bei Matter und HTTP nutzen sie gezielte HTTP-Anfragen. Status und Bedienung bleiben beim gewählten Verbindungsweg.': [
+      'The reboot and its device checks use WebSocket when selected. With Matter or HTTP, they make targeted HTTP requests. Status and control still use the selected connection method.',
+      'Le redémarrage et ses vérifications utilisent WebSocket si ce mode est sélectionné. Avec Matter ou HTTP, ils utilisent des requêtes HTTP ciblées. L’état et les commandes continuent d’utiliser la connexion choisie.',
+      'El reinicio y sus comprobaciones usan WebSocket si se selecciona ese modo. Con Matter o HTTP, usan solicitudes HTTP específicas. El estado y el control siguen usando la conexión elegida.',
+    ],
+    'Verbindungsweg': ['Connection method','Mode de connexion','Método de conexión'],
+    'Matter-Kanal': ['Matter endpoint','Point de terminaison Matter','Canal Matter'],
+    'Shelly BLU Motion ZB': ['Shelly BLU Motion ZB','Shelly BLU Motion ZB','Shelly BLU Motion ZB'],
+    'Nur Behangsteuerung über Matter verwenden': ['Use Matter for lift control only','Utiliser Matter uniquement pour la hauteur','Usar Matter solo para la altura'],
+    'Lamellenposition beibehalten': ['Keep slat position','Conserver la position des lamelles','Mantener la posición de las lamas'],
+    'Stellt nach einer abgeschlossenen manuellen Behangfahrt die vorherige Lamellenposition wieder her.': [
+      'Restores the previous slat position after a manual height change finishes.',
+      'Rétablit la position précédente des lamelles après un changement manuel de hauteur.',
+      'Restaura la posición anterior de las lamas al terminar un cambio manual de altura.'
+    ],
+  });
   return { translate, normalizeLanguage, locale, hasTranslation: text => Object.hasOwn(entries, text), entries };
 });
