@@ -11,7 +11,7 @@ Version 2.0.1 verwendet den Paketnamen `homebridge-shelly-zepra` und die Plattfo
    npm install --prefix /var/lib/homebridge /tmp/homebridge-shelly-zepra-2.0.1.tgz
    ```
 
-3. ZEPRA über Homebridge neu starten und zunächst die vorhandenen Geräte in Apple Home und im Reiter **Verbindungen** prüfen. So sammelt die Beta zuerst eine HTTP-Vergleichsmessung.
+3. ZEPRA über Homebridge neu starten und zunächst die vorhandenen Geräte in Apple Home und im Reiter **Verbindungen** prüfen. So entsteht zunächst eine Vergleichsmessung mit den bisherigen Verbindungswegen.
 4. Die Umstellung im Setup eines einzelnen Geräts vornehmen, dann speichern und die ZEPRA-Bridge neu starten. Danach Statuswerte, die bestehende Apple-Home-Kachel und die verwendeten Funktionen prüfen. Automatische Befehle für dasselbe Gerät sollen beim Test von einer Instanz kommen.
 
 ## WebSocket und Matter
@@ -70,7 +70,7 @@ Für den vorherigen V2-Stand lief die damalige Suite mit Node 24 und Homebridge 
 
 ## Rückkehr zu 1.2.8
 
-Das bestehende Homebridge-Backup und die ursprüngliche ZEPRA-Konfiguration aufbewahren. Bei Bedarf das stabile Paket wieder installieren und die ZEPRA-Bridge neu starten. Matter-Controller-Daten dieser Beta liegen separat im Homebridge-Speicher.
+Das bestehende Homebridge-Backup und die ursprüngliche ZEPRA-Konfiguration aufbewahren. Bei Bedarf das stabile Paket wieder installieren und die ZEPRA-Bridge neu starten. Die Matter-Controller-Daten liegen separat im Homebridge-Speicher.
 
 ```bash
 npm install --prefix /var/lib/homebridge homebridge-shelly-zepra@1.2.8

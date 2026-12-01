@@ -85,6 +85,6 @@ New configurations use English. Existing explicit language choices remain unchan
 
 Select the installation time zone in General settings. The initial selection comes from the Homebridge host, not the browser; an existing explicit time zone remains selected. Save configuration changes and restart the child bridge through Homebridge UI. No sudo or automatic reboot command is needed.
 
-## Timeout observation with 1.2.8
+## Timeout observation with 2.0.1
 
 Keep the current status interval for the comparison. Recurring local polls add a bounded delay of up to three seconds; positions and sensor readings are still fetched live. Observe for about 24 hours and retain the log. Local configuration/settings can take up to 60 seconds to reflect external changes. The update reduces request volume but does not establish a fix for network/device outages.

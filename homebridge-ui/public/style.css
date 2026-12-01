@@ -48,6 +48,7 @@
 #connections-panel th[data-sort]{padding:3px 4px 5px}
 #zepra-app #connections-panel .connection-sort{display:flex;align-items:center;gap:6px;width:100%;min-height:32px;padding:4px 6px;font-weight:600;text-align:start;overflow-wrap:anywhere}
 #connections-panel .connection-sort-arrow{flex:none;color:var(--z-muted)}
+#connections-panel .connection-sort>span:first-child{overflow-wrap:normal;word-break:normal}
 #connections-panel th[aria-sort] .connection-sort-arrow{color:var(--z-purple)}
 #zepra-app #connections-panel .connection-device-toggle{display:flex;align-items:center;gap:7px;width:100%;min-height:34px;padding:3px 0;border:0;background:transparent;border-radius:5px;font-weight:600;text-align:start}
 #zepra-app #connections-panel .connection-device-toggle:hover{color:var(--z-purple)}
@@ -65,11 +66,11 @@
 
 @container connection-monitor (max-width:36rem){
   #connections-panel .connection-monitor-layout table{font-size:.875em}
-  #connections-panel .connection-column-transport{width:42%}
+  #connections-panel .connection-column-transport{width:48%}
   #connections-panel .connection-column-state{width:27%}
   #connections-panel :is(th,td){padding-inline:5px}
   #connections-panel th[data-sort]{padding-inline:2px}
-  #zepra-app #connections-panel .connection-sort{gap:3px;padding-inline:3px;font-size:.9em}
+  #zepra-app #connections-panel .connection-sort{gap:2px;padding-inline:3px;font-size:.9em}
   #connections-panel [data-status=offline] .connection-device-state-full{position:absolute;inline-size:1px;block-size:1px;clip-path:inset(50%);overflow:hidden}
   #connections-panel .connection-device-state-short{display:inline}
   #connections-panel .connection-detail-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
