@@ -3,6 +3,8 @@ const {Platform: DevicePlatform}=require('./engines/universal');
 const {ShellyPlatform: ShadingPlatform}=require('./engines/shading');
 const {HiddenAccessories}=require('./lib/hidden-accessories');
 const {SceneEngine,SceneStore}=require('./lib/scenes');
+const {SceneControls}=require('./lib/scene-controls');
+const {VirtualControls}=require('./lib/virtual-controls');
 const sceneRuntime=require('./lib/scene-runtime');
 const {ShadingBthome}=require('./lib/shading-bthome');
 const {shared}=require('./lib/cloud-queue');
@@ -38,6 +40,8 @@ class CombinedPlatform{
       catch{throw Error(translate('Ungültige Zeitzone. Beispiel: Europe/Berlin.',this.config.language));}
       if(requiresLocation(this.config)&&!hasLocation(this.config.shading))throw Error(translate('Für die Sonnenautomatik bitte die eigenen gültigen Geokoordinaten eingeben.',this.config.language));
       validateDevices({...this.config,devices:this.config.devices??[]});
+      require('./homebridge-ui/public/virtual-controls-model').validate(this.config);
+      require('./homebridge-ui/public/scene-model').validate(this.config.scenes||[],this.config);
       for(const device of this.config.shading?.devices??[])if(device.bthome!==undefined){
         if(device.bthome?.some?.(b=>b?.buttonIndices?.length))throw Error(translate('BTHome-Tastenereignisse an Beschattungen werden noch nicht unterstützt.',this.config.language));
         if(device.connection==='cloud'&&device.bthome?.length)throw Error(translate('BTHome-Sensoren an Beschattungen benötigen eine lokale Verbindung.',this.config.language));
@@ -77,6 +81,8 @@ class CombinedPlatform{
       engine.makeClient=device=>this.connections.makeClient(area,device,legacyFactory);
       engine.makeMaintenanceClient=(device,client)=>this.connections.makeMaintenanceClient(area,device,client,legacyFactory);
     }
+    this.virtualCached=[];this.connections.virtualControlsSnapshot=()=>this.virtualControls?.snapshot()??[];
+    this.sceneControls=new SceneControls({api,config:this.config,store:null,engine:null,log});
     this.shadingBthome=new ShadingBthome(log,this.config,facade('shading-bthome'));
     this.shading.bthomeBridge=this.shadingBthome;
     const covers=this.config.shading?.devices??[];
@@ -86,9 +92,9 @@ class CombinedPlatform{
       api.hap.uuid.generate(JSON.stringify(['homebridge-shelly-raffstore','sun',d.id])),
     ]));this.coverUUIDs.add(api.hap.uuid.generate(JSON.stringify(['homebridge-shelly-raffstore','global-controls'])));
     api.on('didFinishLaunching',()=>{if(this.hiddenCached.length)this.api.unregisterPlatformAccessories(PLUGIN,PLATFORM,this.hiddenCached);this.hiddenStore.seed(this.shading.cached,this.api,this.coverUUIDs);for(const kind of ['universal','shading'])for(const fn of this.events[kind].didFinishLaunching??[])fn();if(this.shading.devices.length===(this.config.shading?.devices??[]).length)this.shadingBthome.prune();
-      try{const model=require('./homebridge-ui/public/scene-model');model.validate(this.config.scenes||[],this.config);const store=this.config.scenes?.length?new SceneStore(api.user.storagePath()):null;if((this.config.scenes||[]).some(s=>model.mode(s)!=='off')){this.scenes=new SceneEngine({config:this.config,store,observe:(ref,now)=>sceneRuntime.observe(this,ref,now),execute:(action,allowed)=>sceneRuntime.execute(this,action,allowed),inspect:(action,now)=>sceneRuntime.inspect(this,action,now),log});this.scenes.start().catch(error=>log.error('Scene: '+error.message));}}catch(error){log.error('Scene konnte nicht gestartet werden: '+error.message);}
+      try{this.virtualControls=new VirtualControls({api,config:this.config,directory:this.config.virtualControls?.length?api.user.storagePath():null,observe:(ref,now)=>sceneRuntime.observe(this,ref,now),log});for(const a of this.virtualCached)this.virtualControls.configureAccessory(a);this.virtualControls.launch();const model=require('./homebridge-ui/public/scene-model');const store=this.config.scenes?.length?new SceneStore(api.user.storagePath()):null;if((this.config.scenes||[]).some(s=>model.mode(s)!=='off'||s.homekitControl||require('./homebridge-ui/public/virtual-controls-model').sceneIds(this.config).has(s.id))){this.scenes=new SceneEngine({config:this.config,store,observe:(ref,now)=>sceneRuntime.observe(this,ref,now),execute:(action,allowed)=>sceneRuntime.execute(this,action,allowed),inspect:(action,now)=>sceneRuntime.inspect(this,action,now),log});this.virtualControls.engine=this.scenes;this.scenes.start().catch(error=>log.error('Scene: '+error.message));}this.sceneControls.store=store;this.sceneControls.engine=this.scenes;this.sceneControls.launch();}catch(error){log.error('Scene konnte nicht gestartet werden: '+error.message);}
     });
-    api.on('shutdown',()=>{this.scenes?.stop();this.shadingBthome.stop();for(const kind of ['universal','shading'])for(const fn of this.events[kind].shutdown??[])fn();this.hiddenStore.close();shared().close();});
+    api.on('shutdown',()=>{this.virtualControls?.close();this.sceneControls.close();this.scenes?.stop();this.shadingBthome.stop();for(const kind of ['universal','shading'])for(const fn of this.events[kind].shutdown??[])fn();this.hiddenStore.close();shared().close();});
     if(isDedicated(runtimeConfig)||process.title==='homebridge'){
       api.on('didFinishLaunching',()=>this.connections.start().catch(error=>log.warn('Verbindungsmonitor: '+error.message)));
     }
@@ -96,6 +102,8 @@ class CombinedPlatform{
   }
   configureAccessory(accessory){
     if(this.configurationError)return;
+    if(accessory.context?.combinedEngine==='virtual-controls'){this.virtualCached.push(accessory);return;}
+    if(accessory.context?.combinedEngine==='scene-controls'){this.sceneControls.configureAccessory(accessory);return;}
     if(accessory.context?.bthomeHostArea==='shading'||accessory.context?.combinedEngine==='shading-bthome'){this.shadingBthome.configureAccessory(accessory);return;}
     if(accessory.context?.combinedEngine==='shading'||this.coverUUIDs.has(accessory.UUID)){if(this.hiddenIds.has(accessory.context?.deviceId)){this.hiddenCached.push(accessory);this.hiddenStore.capture(accessory);}this.shading.configureAccessory(accessory);}
     else this.devices.configureAccessory(accessory);

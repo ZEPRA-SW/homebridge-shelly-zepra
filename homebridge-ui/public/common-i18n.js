@@ -270,5 +270,40 @@
   "RPC read timeout": "Tiempo de lectura RPC agotado",
   "Connection lost during RPC read": "Conexión perdida durante la lectura RPC"
 });
+ const virtualViewLabels={
+  "de": {
+    "Scenes": "Scenes",
+    "Virtuelle Schalter": "Virtuelle Schalter",
+    "Scene-Unteransichten": "Scene-Unteransichten",
+    "Bedientyp, Kanäle und Scene-Belegungen frei zusammenstellen. Diese virtuellen Bedienelemente steuern selbst keine Hardware.": "Bedientyp, Kanäle und Scene-Belegungen frei zusammenstellen. Diese virtuellen Bedienelemente steuern selbst keine Hardware.",
+    "Virtuelles Zubehör hinzufügen": "Virtuelles Zubehör hinzufügen",
+    "Noch kein virtuelles Zubehör eingerichtet.": "Noch kein virtuelles Zubehör eingerichtet."
+  },
+  "en": {
+    "Scenes": "Scenes",
+    "Virtuelle Schalter": "Virtual controls",
+    "Scene-Unteransichten": "Scene views",
+    "Bedientyp, Kanäle und Scene-Belegungen frei zusammenstellen. Diese virtuellen Bedienelemente steuern selbst keine Hardware.": "Combine control types, channels and Scene bindings. These virtual controls do not operate hardware by themselves.",
+    "Virtuelles Zubehör hinzufügen": "Add virtual accessory",
+    "Noch kein virtuelles Zubehör eingerichtet.": "No virtual accessories configured yet."
+  },
+  "fr": {
+    "Scenes": "Scenes",
+    "Virtuelle Schalter": "Commandes virtuelles",
+    "Scene-Unteransichten": "Vues des Scenes",
+    "Bedientyp, Kanäle und Scene-Belegungen frei zusammenstellen. Diese virtuellen Bedienelemente steuern selbst keine Hardware.": "Combiner types de commandes, canaux et affectations de Scenes. Ces commandes virtuelles ne pilotent pas directement le matériel.",
+    "Virtuelles Zubehör hinzufügen": "Ajouter un accessoire virtuel",
+    "Noch kein virtuelles Zubehör eingerichtet.": "Aucun accessoire virtuel configuré."
+  },
+  "es": {
+    "Scenes": "Scenes",
+    "Virtuelle Schalter": "Controles virtuales",
+    "Scene-Unteransichten": "Vistas de Scenes",
+    "Bedientyp, Kanäle und Scene-Belegungen frei zusammenstellen. Diese virtuellen Bedienelemente steuern selbst keine Hardware.": "Combine tipos de control, canales y asignaciones de Scenes. Estos controles virtuales no accionan hardware por sí mismos.",
+    "Virtuelles Zubehör hinzufügen": "Añadir accesorio virtual",
+    "Noch kein virtuelles Zubehör eingerichtet.": "Aún no hay accesorios virtuales configurados."
+  }
+};
+ for(const language of ['de','en','fr','es'])Object.assign(catalogs[language],virtualViewLabels[language]);
  I.register('common',catalogs);return catalogs;
 });

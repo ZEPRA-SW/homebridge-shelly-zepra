@@ -69,6 +69,18 @@ jobs:
       - run: node test/scene-current-reading-browser.cjs
         env:
           PLAYWRIGHT_CHANNEL: bundled
+      - run: node test/scene-homekit-controls-browser.cjs
+        env:
+          PLAYWRIGHT_CHANNEL: bundled
+      - run: node test/scene-copy-targets-browser.cjs
+        env:
+          PLAYWRIGHT_CHANNEL: bundled
+      - run: node test/virtual-controls-browser.cjs
+        env:
+          PLAYWRIGHT_CHANNEL: bundled
+      - run: node test/virtual-controls-app-browser.cjs
+        env:
+          PLAYWRIGHT_CHANNEL: bundled
 
       - run: node test/defaults-browser.cjs
         env:

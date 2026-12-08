@@ -1,0 +1,16 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path'),{fork}=require('node:child_process');
+const apiModule=process.env.SHELLY_HOMEBRIDGE_VERSION==='2'?path.join(path.dirname(require.resolve('homebridge-v2')),'api.js'):'homebridge/lib/api';
+const {HomebridgeAPI}=require(apiModule),{CombinedPlatform}=require('../index'),{pilotRequest}=require('../lib/transports/pilot-ipc');
+test('combined platform starts a hardware-free group, publishes its real IPC snapshot and keeps the UI read-only',async t=>{
+ const directory=await fs.mkdtemp(path.join(os.tmpdir(),'zepra-virtual-platform-')),api=new HomebridgeAPI(),storage=api.user.storagePath,originalFetch=global.fetch,registered=[],network=[];let p,child;
+ api.user.storagePath=()=>directory;api.registerPlatformAccessories=(_p,_n,a)=>registered.push(...a);api.updatePlatformAccessories=()=>{};api.unregisterPlatformAccessories=()=>{};global.fetch=async()=>{network.push(true);throw Error('unexpected network');};
+ t.after(async()=>{child?.kill();api.emit('shutdown');await p?.connections.close();await p?.shading.statusStore.close();await p?.devices.statusStore?.tail;api.user.storagePath=storage;global.fetch=originalFetch;await fs.rm(directory,{recursive:true,force:true});});
+ p=new CombinedPlatform({info(){},warn(){},error:assert.fail},{language:'de',globalControls:false,devices:[],shading:{globalControls:false,devices:[]},virtualControls:[{id:'virtual-a',name:'Virtual A',controls:[{id:'channel',name:'Channel',type:'switch',bindings:[]}]}]},api);
+ const close=p.connections.close.bind(p.connections);let closePromise;p.connections.close=()=>closePromise??=close();
+ api.emit('didFinishLaunching');assert.equal(p.scenes,undefined);assert.equal(registered.filter(a=>a.context.combinedEngine==='virtual-controls').length,1);assert.deepEqual(network,[]);await p.connections.start();
+ const before=await pilotRequest(directory,'virtual-controls-snapshot');assert.equal(before[0].controls[0].values.On,false);await p.virtualControls.write({deviceId:'virtual-a',component:'channel',property:'On',value:true});
+ child=fork(path.resolve(__dirname,'../homebridge-ui/server.js'),[],{env:{...process.env,HOMEBRIDGE_STORAGE_PATH:directory},stdio:['ignore','ignore','pipe','ipc']});
+ const wait=predicate=>new Promise((resolve,reject)=>{const timer=setTimeout(()=>{cleanup();reject(Error('UI timeout'));},15000),message=m=>{if(predicate(m)){cleanup();resolve(m);}},exit=()=>{cleanup();reject(Error('UI stopped'));};function cleanup(){clearTimeout(timer);child.off('message',message);child.off('exit',exit);}child.on('message',message);child.on('exit',exit);});
+ await wait(m=>m.action==='ready');const pending=wait(m=>m.action==='response'&&m.payload?.requestId==='virtual-scene-data');child.send({action:'request',path:'/scene-data',requestId:'virtual-scene-data'});const response=await pending;assert.equal(response.payload.success,true);const row=response.payload.data.virtualControls[0].controls[0];assert.equal(row.values.On,true);assert.ok(row.checkedAt>=row.updatedAt);assert.equal(row.observations.On,row.checkedAt);assert.deepEqual(network,[]);assert.ok(!JSON.stringify(response.payload).includes('token'));
+});

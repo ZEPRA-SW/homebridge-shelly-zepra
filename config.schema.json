@@ -81,7 +81,11 @@
             "transport": {
               "title": "Verbindungsweg",
               "type": "string",
-              "enum": ["http", "websocket", "matter"],
+              "enum": [
+                "http",
+                "websocket",
+                "matter"
+              ],
               "default": "http"
             },
             "matterEndpoint": {
@@ -791,7 +795,11 @@
                 "transport": {
                   "title": "Verbindungsweg",
                   "type": "string",
-                  "enum": ["http", "websocket", "matter"],
+                  "enum": [
+                    "http",
+                    "websocket",
+                    "matter"
+                  ],
                   "default": "http"
                 },
                 "matterEndpoint": {
@@ -1225,7 +1233,23 @@
               "default": 60
             },
             "condition": {
-              "$ref": "#/definitions/sceneCondition"
+              "oneOf": [
+                {
+                  "$ref": "#/definitions/sceneCondition"
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "kind"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "manual"
+                    }
+                  }
+                }
+              ]
             },
             "action": {
               "type": "object",
@@ -1234,7 +1258,8 @@
                   "type": "string",
                   "enum": [
                     "devices",
-                    "shading"
+                    "shading",
+                    "virtual"
                   ]
                 },
                 "deviceId": {
@@ -1269,6 +1294,14 @@
                   "minimum": 1,
                   "maximum": 86400,
                   "default": 300
+                },
+                "valueSource": {
+                  "title": "Reglerwert verwenden",
+                  "type": "string",
+                  "enum": [
+                    "control"
+                  ],
+                  "description": "Nur für numerische Ziele mit experimentellem Beschattungsregler oder Dimmer. Bei automatischer Auslösung bleibt value der feste Zielwert."
                 }
               }
             },
@@ -1303,7 +1336,8 @@
                     "type": "string",
                     "enum": [
                       "devices",
-                      "shading"
+                      "shading",
+                      "virtual"
                     ]
                   },
                   "deviceId": {
@@ -1344,6 +1378,14 @@
                     "minimum": 1,
                     "maximum": 86400,
                     "default": 300
+                  },
+                  "valueSource": {
+                    "title": "Reglerwert verwenden",
+                    "type": "string",
+                    "enum": [
+                      "control"
+                    ],
+                    "description": "Nur für numerische Ziele mit experimentellem Beschattungsregler oder Dimmer. Bei automatischer Auslösung bleibt value der feste Zielwert."
                   }
                 }
               }
@@ -1352,6 +1394,212 @@
               "title": "Bei Rücksetzen der Bedingung vorherigen Zustand wiederherstellen",
               "type": "boolean",
               "default": false
+            },
+            "homekitControl": {
+              "title": "Bedienelement in Apple Home",
+              "type": "object",
+              "required": [
+                "type"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "button",
+                    "switch",
+                    "cover",
+                    "dimmer"
+                  ]
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                }
+              },
+              "description": "Optionales Scene-Bedienelement. Taster springt zurück; Aus am Schalter führt keine Gegenaktion aus. Regler sind experimentelle Sollwertgeber, keine gemessenen Gerätepositionen."
+            }
+          }
+        }
+      },
+      "virtualControls": {
+        "title": "Virtuelle Schalter",
+        "type": "array",
+        "maxItems": 50,
+        "items": {
+          "type": "object",
+          "required": [
+            "id",
+            "name",
+            "controls"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "controls": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 16,
+              "items": {
+                "type": "object",
+                "required": [
+                  "id",
+                  "name",
+                  "type"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "switch",
+                      "button",
+                      "outlet",
+                      "light",
+                      "dimmer",
+                      "color-light",
+                      "white-light",
+                      "cover",
+                      "slats",
+                      "window",
+                      "door",
+                      "garage",
+                      "lock",
+                      "security",
+                      "fan",
+                      "air-purifier",
+                      "thermostat",
+                      "heater-cooler",
+                      "humidifier",
+                      "valve",
+                      "irrigation",
+                      "faucet",
+                      "television",
+                      "speaker"
+                    ]
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "features": {
+                    "type": "array",
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "initialValues": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": [
+                        "number",
+                        "boolean"
+                      ]
+                    }
+                  },
+                  "options": {
+                    "type": "object",
+                    "properties": {
+                      "inputs": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 20,
+                        "items": {
+                          "type": "object",
+                          "required": [
+                            "id",
+                            "name"
+                          ],
+                          "properties": {
+                            "id": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 20
+                            },
+                            "name": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 128
+                            }
+                          }
+                        }
+                      },
+                      "valveType": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 3
+                      }
+                    }
+                  },
+                  "linkedControls": {
+                    "type": "array",
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    }
+                  },
+                  "bindings": {
+                    "type": "array",
+                    "maxItems": 64,
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "property",
+                        "sceneId"
+                      ],
+                      "properties": {
+                        "property": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "sceneId": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 128
+                        },
+                        "value": {
+                          "type": [
+                            "number",
+                            "boolean"
+                          ]
+                        },
+                        "passValue": {
+                          "type": "boolean"
+                        }
+                      }
+                    }
+                  },
+                  "feedback": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "$ref": "#/definitions/virtualControlSource"
+                    }
+                  }
+                }
+              }
             }
           }
         }
@@ -1378,7 +1626,8 @@
                 "type": "string",
                 "enum": [
                   "devices",
-                  "shading"
+                  "shading",
+                  "virtual"
                 ]
               },
               "deviceId": {
@@ -1444,7 +1693,8 @@
                 "type": "string",
                 "enum": [
                   "devices",
-                  "shading"
+                  "shading",
+                  "virtual"
                 ]
               },
               "deviceId": {
@@ -1473,7 +1723,8 @@
                 "type": "string",
                 "enum": [
                   "devices",
-                  "shading"
+                  "shading",
+                  "virtual"
                 ]
               },
               "deviceId": {
@@ -1504,7 +1755,8 @@
                 "type": "string",
                 "enum": [
                   "devices",
-                  "shading"
+                  "shading",
+                  "virtual"
                 ]
               },
               "deviceId": {
@@ -1527,6 +1779,44 @@
               "component",
               "metric"
             ]
+          }
+        }
+      },
+      "virtualControlSource": {
+        "type": "object",
+        "required": [
+          "area",
+          "deviceId",
+          "metric"
+        ],
+        "properties": {
+          "area": {
+            "type": "string",
+            "enum": [
+              "devices",
+              "shading",
+              "virtual"
+            ]
+          },
+          "deviceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "component": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "sensorId": {
+            "type": "string"
+          },
+          "metric": {
+            "type": "string",
+            "minLength": 1
+          },
+          "unit": {
+            "type": "string"
           }
         }
       }

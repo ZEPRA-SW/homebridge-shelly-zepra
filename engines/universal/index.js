@@ -48,8 +48,9 @@ class Platform {
       for(const spec of this.accessorySpecs(d)) {
         const a=this.cache.get(spec.uuid);if(!a)continue;
         const record={accessory:a,bluetooth:spec.bluetooth,channel:spec.channel,thermostat:spec.thermostat,virtual:spec.virtual,states:new Map(),offline:true};unit.accessories.push(record);
-        for(const service of a.services) if(service.subtype?.startsWith('su:')) for(const c of service.characteristics) {
-          if(c.UUID!==this.api.hap.Characteristic.Name.UUID) c.onGet(()=>{throw this.error();});
+        for(const service of a.services) if(service.subtype?.startsWith('su:')) {
+          for(const c of service.characteristics) if(c.UUID!==this.api.hap.Characteristic.Name.UUID) c.onGet(()=>{throw this.error();});
+          this.bindStatusGetters(record,service,service.subtype.slice(3));
         }
       }
       this.poll(unit);
@@ -60,6 +61,18 @@ class Platform {
     }
   }
   error() {return new this.api.hap.HapStatusError(this.api.hap.HAPStatus.SERVICE_COMMUNICATION_FAILURE);}
+  bindStatusGetters(record,service,key) {
+    const C=this.api.hap.Characteristic;
+    if(service.testCharacteristic(C.StatusFault))service.getCharacteristic(C.StatusFault).onGet(()=>{
+      const state=record.states.get(key);
+      return record.offline || !state || state.fault ? 1 : 0;
+    });
+    if(service.testCharacteristic(C.OutletInUse))service.getCharacteristic(C.OutletInUse).onGet(()=>{
+      const state=record.states.get(key);
+      if(record.offline || !state || state.fault || typeof state.values?.On!=='boolean')throw this.error();
+      return state.values.On;
+    });
+  }
   channelName(unit,component) {
     const c=unit.config.channels?.find(c=>c.component===component),name=typeof c?.name==='string'?c.name.trim():'';
     return name&&!/^Kanal \d+$/.test(name)?name:unit.config.name+' '+(name||translate('Kanal {number}',this.config.language,{number:Number(component.split(':')[1])+1}));
@@ -223,6 +236,7 @@ class Platform {
       }
       for(const ch of [...service.characteristics]) if(!supported.has(ch.UUID)) service.removeCharacteristic(ch);
       if(!service.testCharacteristic(C.StatusFault))service.addCharacteristic(C.StatusFault);
+      this.bindStatusGetters(record,service,d.key);
       service.updateCharacteristic(C.StatusFault,fault||d.fault?1:0);
     }
     // Missing readings retain their service and report an error instead of fabricating zero.

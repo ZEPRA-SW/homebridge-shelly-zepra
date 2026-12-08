@@ -1,4 +1,27 @@
 /* Theme belongs to the plugin container, never the Homebridge dialog/body. */
+#zepra-app .scene-subview[hidden]{display:none}
+#zepra-app .scene-subtabs{display:flex;flex-wrap:wrap;gap:10px;border-bottom:1px solid var(--z-line);padding:0 0 15px;margin-bottom:20px}
+#zepra-app .scene-subtabs button{flex:0 1 auto}
+#zepra-app .virtual-channel{border:1px solid var(--z-border);border-radius:8px;margin:15px 0;min-width:0}
+#zepra-app .virtual-channel>summary{padding:14px;cursor:pointer;overflow-wrap:anywhere}
+#zepra-app .virtual-channel-body{padding:0 16px 16px;min-width:0}
+#zepra-app .virtual-card .scene-body{min-width:0}
+#zepra-app .virtual-card>summary{display:block;overflow-wrap:anywhere}
+#zepra-app .virtual-checkbox{display:flex;align-items:flex-start;gap:10px;margin:12px 0;overflow-wrap:anywhere}
+#zepra-app .virtual-checkbox input{flex:0 0 20px;width:20px;height:20px;margin-top:3px;accent-color:var(--z-purple)}
+#zepra-app .virtual-card fieldset{border:1px solid var(--z-line);border-radius:8px;margin:20px 0;padding:14px;min-width:0}
+#zepra-app .virtual-card legend{float:none;width:auto;font:inherit;padding:0 5px}
+#zepra-app .virtual-id{font-size:.85em;color:var(--z-muted);overflow-wrap:anywhere}
+#zepra-app .virtual-notice{border-inline-start:3px solid var(--z-purple);padding:10px 14px;background:var(--z-panel);overflow-wrap:anywhere}
+#zepra-app .virtual-function{margin:18px 0;border-top:1px solid var(--z-line);padding-top:12px}
+#zepra-app .virtual-function h5{font-size:1em;margin:8px 0}
+#zepra-app .virtual-binding{border:1px solid var(--z-line);border-radius:8px;padding:12px;margin:12px 0;background:var(--z-panel)}
+#zepra-app .virtual-reading{color:var(--z-muted);align-self:center;overflow-wrap:anywhere}
+#zepra-app .virtual-tv-input{display:flex;flex-wrap:wrap;align-items:end;gap:10px;margin:12px 0}
+#zepra-app .virtual-tv-input>label{display:flex;flex-direction:column;gap:6px;flex:1;min-width:140px}
+#zepra-app .virtual-tv-input input{font:inherit;width:100%;min-width:0;box-sizing:border-box;padding:10px;color:inherit;background:var(--z-field);border:1px solid var(--z-border);border-radius:8px}
+#virtual-control-error{color:var(--z-error);white-space:pre-line}
+@media(max-width:600px){#zepra-app .scene-subtabs button{flex:1}#zepra-app .virtual-channel-body{padding-inline:10px}#zepra-app .virtual-card .scene-body{padding:10px}#zepra-app .virtual-function button{max-width:100%;white-space:normal}}
 #zepra-app .connection-retention-row{display:grid;grid-template-columns:minmax(0,150px) max-content;align-items:end;gap:12px}
 #zepra-app .connection-retention-row .connection-retention-label{display:flex;flex-direction:column;gap:8px;min-width:0;margin:0}
 #zepra-app .connection-retention-row .connection-retention-control{box-sizing:border-box;height:48px;min-height:48px;min-width:0;width:100%;margin:0;padding:10px 12px;font:inherit;line-height:1.5;color:var(--z-text);background:var(--z-field);border:1px solid var(--z-border);border-radius:8px}

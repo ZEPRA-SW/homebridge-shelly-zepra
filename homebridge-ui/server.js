@@ -15,7 +15,7 @@ async function start(){
   constructor(){super();const overview=new Overview();
    this.onRequest('/defaults',()=>{const settings=require('./public/shared-settings'),timeZone=settings.systemTimeZone();return {timeZone,timeZones:settings.timeZones(timeZone)};});
    this.onRequest('/ui-document',async payload=>{try{return await uiDocument(payload?.area);}catch(error){throw new RequestError(error.message);}});
-   this.onRequest('/scene-data',async()=>{let scenes={states:{}};try{scenes=JSON.parse(await require('node:fs/promises').readFile(require('node:path').join(this.homebridgeStoragePath,'shelly-zepra-scenes.json'),'utf8'));}catch{}const devices=await readStatus(this.homebridgeStoragePath);return {devices:devices.devices,devicesMaxAge:devices.maxAge,shading:await loadStatus(this.homebridgeStoragePath),states:scenes.states||{}};});
+   this.onRequest('/scene-data',async()=>{let scenes={states:{}};try{scenes=JSON.parse(await require('node:fs/promises').readFile(require('node:path').join(this.homebridgeStoragePath,'shelly-zepra-scenes.json'),'utf8'));}catch{}let virtualControls=[];try{virtualControls=await pilotRequest(this.homebridgeStoragePath,'virtual-controls-snapshot',{},{timeoutMs:2000,maxResponseBytes:2097152});}catch{}const devices=await readStatus(this.homebridgeStoragePath);return {virtualControls,devices:devices.devices,devicesMaxAge:devices.maxAge,shading:await loadStatus(this.homebridgeStoragePath),states:scenes.states||{}};});
    this.onRequest('/status',()=>readStatus(this.homebridgeStoragePath));
    this.onRequest('/connection-monitor',payload=>monitor(this.homebridgeStoragePath,payload?.targets));
    this.onRequest('/connection-evidence',()=>readJSON(path.join(this.homebridgeStoragePath,EVIDENCE),{}));

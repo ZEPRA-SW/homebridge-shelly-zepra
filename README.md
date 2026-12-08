@@ -6,7 +6,7 @@ Shelly ZEPRA brings supported Shelly devices and solar shading into Apple Home t
 
 **Your Shellys in your language: Deutsch · English · Français · Español.** The four languages cover the entire interface — device settings, live status, shading, Scenes, help texts and event history — with one shared language selection.
 
-**Version 2.0.1.** See the [upgrade and migration guide](MIGRATION.md) before updating an existing installation.
+**Version 2.0.2** adds configurable virtual Apple Home controls, Scene templates and a fix for stale HomeKit warnings. See the [virtual controls guide](SCENE-CONTROLS.md).
 
 ## Features
 
@@ -17,6 +17,7 @@ Shelly ZEPRA brings supported Shelly devices and solar shading into Apple Home t
 - **Connection monitor:** view reachability, recent device updates and supported capabilities. Compare measured operation duration, timeouts and other errors per device and transport.
 - **Four complete interface languages:** German, English, French and Spanish throughout all device areas and Scenes.
 - **Scenes:** nested AND/OR conditions, confirmation durations, schedules, ordered actions, delays and intermediate conditions with timeouts.
+- **Virtual controls:** group named switches, momentary buttons and selected native HomeKit control profiles into accessories; assign Scenes to each supported operation and configure actual feedback separately. Apple Home determines the final tiles and grouping.
 - **Current source feedback:** read-only sensor values, On/Off states, dim levels and cover feedback below the chosen Scene measurement; stale or unavailable feedback is clearly marked.
 - **Dew-point automation:** calculate dew point from selected temperature and relative-humidity readings, view the current result and use °C thresholds with hysteresis and confirmation durations in Scene conditions.
 - **One cloud queue:** both device areas share request spacing, coalesced reads and rate-limit cooldowns per cloud server/key combination.
@@ -70,9 +71,9 @@ An existing ZEPRA installation can keep the same device entries, permanent IDs a
 
 ## Installation
 
-Install **homebridge-shelly-zepra 2.0.1** using [INSTALLATION.md](INSTALLATION.md). Existing installations should first read the [upgrade and migration guide](MIGRATION.md).
+Install Shelly ZEPRA through Homebridge UI. See the [installation guide](INSTALLATION.md) for npm and GitHub archive instructions. Existing installations can find upgrade details in the [migration guide](MIGRATION.md).
 
-The package is also available on [npm](https://www.npmjs.com/package/homebridge-shelly-zepra). For manual installation of this release, use `homebridge-shelly-zepra-2.0.1.tgz` from the [GitHub release assets](https://github.com/ZEPRA-SW/homebridge-shelly-zepra/releases) and follow [INSTALLATION.md](INSTALLATION.md).
+The package is also available on [npm](https://www.npmjs.com/package/homebridge-shelly-zepra). For manual installation of this release, use `homebridge-shelly-zepra-2.0.2.tgz` from the [GitHub release assets](https://github.com/ZEPRA-SW/homebridge-shelly-zepra/releases) and follow [INSTALLATION.md](INSTALLATION.md).
 
 The package has no installation hooks that enable or disable other plugins or rewrite the Homebridge configuration.
 

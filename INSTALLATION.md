@@ -1,6 +1,6 @@
 # Installing Shelly ZEPRA
 
-For an existing ZEPRA setup, follow the [upgrade and migration guide](MIGRATION.md). The directions below apply to release 2.0.1.
+For an existing ZEPRA setup, follow the [upgrade and migration guide](MIGRATION.md). The directions below apply to release 2.0.2.
 
 ## Before installing
 
@@ -17,17 +17,17 @@ For an existing ZEPRA setup, follow the [upgrade and migration guide](MIGRATION.
 If the new package is not indexed in search yet, use the GitHub release archive below. On installations using `/var/lib/homebridge`, the Homebridge web terminal can also install the exact npm release:
 
 ```bash
-npm install --prefix /var/lib/homebridge homebridge-shelly-zepra@2.0.1
+npm install --prefix /var/lib/homebridge homebridge-shelly-zepra@2.0.2
 ```
 
 ## Install the release archive
 
-1. Download `homebridge-shelly-zepra-2.0.1.tgz` from the [GitHub release assets](https://github.com/ZEPRA-SW/homebridge-shelly-zepra/releases/tag/v2.0.1).
+1. Download `homebridge-shelly-zepra-2.0.2.tgz` from the [GitHub release assets](https://github.com/ZEPRA-SW/homebridge-shelly-zepra/releases/tag/v2.0.2).
 2. Copy that archive to `/tmp/` on the Homebridge host using your usual SSH/SFTP file transfer.
 3. In the **Homebridge web terminal** on an installation using `/var/lib/homebridge`, run:
 
    ```bash
-   npm install --prefix /var/lib/homebridge /tmp/homebridge-shelly-zepra-2.0.1.tgz
+   npm install --prefix /var/lib/homebridge /tmp/homebridge-shelly-zepra-2.0.2.tgz
    ```
 
 4. Restart Homebridge **through the Homebridge web interface**. The installation command contains no restart command.
@@ -85,6 +85,6 @@ New configurations use English. Existing explicit language choices remain unchan
 
 Select the installation time zone in General settings. The initial selection comes from the Homebridge host, not the browser; an existing explicit time zone remains selected. Save configuration changes and restart the child bridge through Homebridge UI. No sudo or automatic reboot command is needed.
 
-## Timeout observation with 2.0.1
+## Timeout observation with 2.0.2
 
 Keep the current status interval for the comparison. Recurring local polls add a bounded delay of up to three seconds; positions and sensor readings are still fetched live. Observe for about 24 hours and retain the log. Local configuration/settings can take up to 60 seconds to reflect external changes. The update reduces request volume but does not establish a fix for network/device outages.

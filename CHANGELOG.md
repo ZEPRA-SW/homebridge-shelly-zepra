@@ -1,5 +1,46 @@
 # Changelog
 
+## 2.0.2
+
+- **Virtual Apple Home controls** can trigger Scenes from switches, momentary buttons, dimmers, shades, alarm modes and other supported controls. Group up to 16 controls in one accessory. Apple Home chooses the tile layout. Media profiles remain experimental, and TV accessories require separate pairing.
+- **Scene templates** copy conditions, schedules, actions and delays. The copy starts disabled. Existing Apple Home controls stay linked to the original. Action targets now follow the same device order as condition sources.
+- **HomeKit status** recovers from false communication warnings on cached services when a Shelly poll returns the needed status. Missing or stale readings still report a fault. Device timeouts can still occur and the transport deadlines are unchanged.
+
+Existing configuration and accessory identities are preserved. See the [virtual controls guide](SCENE-CONTROLS.md) and [installation instructions](INSTALLATION.md).
+
+## 2.0.2-beta.5 (local test package)
+
+- Fix stale HomeKit errors for cached `StatusFault` and `OutletInUse` characteristics when the corresponding Shelly status is available. Report genuine stale or unavailable readings as faults.
+
+## 2.0.2-beta.4 (local test package)
+
+- Copy an existing Scene as a disabled template, including its conditions, schedule and action stages. Each copy gets a new identity.
+- Keep Apple Home controls and their bindings attached to the original Scene. Copied actions use their saved fixed values when the original takes input from a slider.
+- Sort action targets in the same device groups and order as condition sources.
+
+## 2.0.2-beta.3 (local test package)
+
+- Create new HomeKit controls exclusively under Scene → Virtual controls. Remove the older per-Scene creation dropdown and name editor to avoid two competing setup paths.
+- Display existing older Scene controls with their saved type/name and an explicit removal option. Preserve their configuration and HomeKit identities until deliberately removed; do not copy them into new accessories automatically.
+- Link manual-start and percentage-control guidance to Virtual controls. Keep invalid manual or percentage configurations visible if removing an old control leaves them without a matching input.
+- Retain the local beta scope and existing runtime behavior.
+
+## 2.0.2-beta.2 (local test package)
+
+- Add a Virtual switches subview under Scene with freely named accessories and up to 16 independently named controls per accessory.
+- Offer 24 explicit native HomeKit profiles, including switches, momentary buttons, lighting, covers, alarm modes, climate and selected water/media controls. HomeKit determines presentation and tile grouping; some profiles require real feedback and media support is experimental.
+- Bind supported operations or exact states to Scenes; optionally pass explicitly marked percentage values to selected percentage actions. Keep temperature, angles, time and other native units intact.
+- Configure current-state feedback separately from target inputs. Unknown/stale feedback stays unavailable; restoring persistent logical state never starts a Scene. Validate binding and feedback loops.
+- Preserve existing per-Scene controls and accessory identities. TV profiles use separate external-accessory pairing. No Shelly hardware is emulated or added to Shelly Cloud.
+- Keep this beta local and block accidental npm publication. See SCENE-CONTROLS-BETA.md for limits and iPhone testing.
+
+## 2.0.2-beta.1 (local test package)
+
+- Add optional Apple Home controls per Scene: a momentary button or a persistent switch.
+- Add experimental dimmer and cover controls that can pass a percentage to explicitly selected Scene actions.
+- Preserve existing accessory identities and automatic Scene behavior when no control is configured.
+- Keep this beta local; see SCENE-CONTROLS-BETA.md for installation and device testing.
+
 ## 2.0.1
 
 - Add local HTTP, WebSocket and supported Matter connection choices while keeping existing device identities and configuration.
