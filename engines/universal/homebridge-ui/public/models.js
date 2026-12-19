@@ -79,23 +79,41 @@
     for(const suffix of ['',...(m.addon==='pro-sensor'?['2']:[])]){const type=a['analogType'+suffix]??'none';if(['percent','voltage'].includes(type))result.push({component:(type==='voltage'?'voltmeter:':'input:')+(a['analogId'+suffix]??(m.addon==='pro-sensor'?102:101)+(suffix?1:0)),mode:'analog',addon:true,analog:true,unit:type==='voltage'?'V':'%'});}
     return result;
   }
+  const channelPrefixes = {output: {de: 'Kanal ', en: 'Channel ', fr: 'Canal ', es: 'Canal '}, input: {de: 'Eingang ', en: 'Input ', fr: 'Entrée ', es: 'Entrada '}};
+  function channelLabel(channel, direction, language = 'de') {
+    const number = Number(channel.component?.match(/:(\d+)$/)?.[1]);
+    const prefixes = channelPrefixes[direction];
+    if (!prefixes || !Number.isSafeInteger(number) || (direction === 'input' && (!channel.component.startsWith('input:') || number >= 100))) {
+      return channel.name || channel.component;
+    }
+    const legacy = Object.values(prefixes).find(prefix => channel.name === prefix + (number + 1));
+    if (legacy) return legacy + number;
+    return channel.name || (prefixes[language] || prefixes.de) + number;
+  }
+  function normalizeChannelNames(device, language) {
+    for (const channel of device.channels || []) channel.name = channelLabel(channel, 'output', language);
+    for (const input of device.inputs || []) {
+      if (/^input:\d{1,2}$/.test(input.component)) input.name = channelLabel(input, 'input', language);
+    }
+  }
   function sync(d,reset=false,language='de'){
     const m=get(d.modelId);if(!m)return;
     const channels=reset?[]:d.channels||[],ins=reset?[]:d.inputs||[];
     d.generation=m.generation;
-    d.channels=outputTemplates(d).map((c,i)=>({component:c.component,name:({de:'Kanal ',en:'Channel ',fr:'Canal ',es:'Canal '}[language]||'Kanal ')+(i+1),type:c.type,enabled:true,...channels.find(x=>x.component===c.component)}));
-    d.inputs=inputTemplates(d).map((c,i)=>{
+    d.channels=outputTemplates(d).map(c=>({component:c.component,type:c.type,enabled:true,...channels.find(x=>x.component===c.component)}));
+    d.inputs=inputTemplates(d).map(c=>{
       const previous=ins.find(x=>x.component===c.component)||{},labels=c.analog?{de:'Add-on Analogeingang',en:'Add-on analog input',fr:'Entrée analogique du module',es:'Entrada analógica del módulo'}:{de:'Add-on Eingang',en:'Add-on input',fr:'Entrée du module',es:'Entrada del módulo'};
-      const input={component:c.component,name:c.addon?(labels[language]||labels.de):({de:'Eingang ',en:'Input ',fr:'Entrée ',es:'Entrada '}[language]||'Eingang ')+(i+1),mode:c.mode,enabled:false,...previous,...(c.analog?{mode:'analog',unit:c.unit}:previous.mode==='analog'?{mode:'state'}:{})};
+      const input={component:c.component,name:c.addon?(labels[language]||labels.de):undefined,mode:c.mode,enabled:false,...previous,...(c.analog?{mode:'analog',unit:c.unit}:previous.mode==='analog'?{mode:'state'}:{})};
       if(input.mode!=='state')delete input.invert;if(!c.analog)delete input.unit;return input;
     });
+    normalizeChannelNames(d, language);
   }
-  function select(d,id,language='de'){const m=get(id);if(!m)return;d.modelId=id;delete d.thermostat;delete d.wallIlluminance;delete d.wallTemperature;delete d.wallHumidity;delete d.wallMotion;delete d.profileId;d.addons=[];d.bthome=[];d.virtualComponents=[];d.cloudSensors=m.cloudOnly===true;d.nativeSensors=false;d.energy=m.energy;sync(d,true,language);}
+  function select(d,id,language='de'){const m=get(id);if(!m)return;d.modelId=id;delete d.buttonTileMode;delete d.thermostat;delete d.wallIlluminance;delete d.wallTemperature;delete d.wallHumidity;delete d.wallMotion;delete d.profileId;d.addons=[];d.bthome=[];d.virtualComponents=[];d.cloudSensors=m.cloudOnly===true;d.nativeSensors=false;d.energy=m.energy;sync(d,true,language);}
   const categories=[{id:'relays',label:'Relais und Schalter'},{id:'plugs',label:'Steckdosen'},{id:'lights',label:'Licht und Dimmer'},{id:'inputs',label:'Eingänge und Taster'},{id:'meters',label:'Energiezähler'},{id:'pro',label:'Pro'},{id:'displays',label:'Displays'},{id:'sensors',label:'Sensoren (Cloud)'}];
   function functionCategory(m){if(m.cloudOnly)return 'sensors';if(m.meter)return 'meters';if(/^wall(?:-|$)/.test(m.id))return 'displays';const outputs=[...m.outputs,...(m.profiles||[]).flatMap(p=>p.outputs||[])];if(outputs.some(c=>c.type==='outlet'))return 'plugs';if(outputs.some(c=>c.type==='light'))return 'lights';if(!outputs.length&&m.inputs.length)return 'inputs';return 'relays';}
   function category(m){return m.id.startsWith('pro')?'pro':functionCategory(m);}
   function grouped(current,connection){const list=selectable(current,connection),sort=items=>[...items].sort((a,b)=>a.label.localeCompare(b.label,'de',{numeric:true,sensitivity:'base'}));
     return categories.map(c=>{const items=list.filter(m=>category(m)===c.id);if(c.id!=='pro')return {...c,models:sort(items)};return {...c,groups:['relays','lights','meters'].map(id=>({...categories.find(c=>c.id===id),models:sort(items.filter(m=>functionCategory(m)===id))})).filter(g=>g.models.length)};}).filter(g=>g.models?.length||g.groups?.length);
   }
-  return {models,selectable,grouped,category,categories,get,profile,outputTemplates,inputTemplates,sync,select};
+  return {models,selectable,grouped,category,categories,get,profile,outputTemplates,inputTemplates,channelLabel,normalizeChannelNames,sync,select};
 });

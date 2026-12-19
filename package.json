@@ -1,6 +1,6 @@
 {
   "name": "homebridge-shelly-zepra",
-  "version": "2.0.2",
+  "version": "2.0.3",
   "description": "Shelly devices in Apple Home via Homebridge. Local HTTP, WebSocket and Matter for compatible models, plus solar shading, WS90 weather and Scenes.",
   "main": "index.js",
   "license": "MIT",

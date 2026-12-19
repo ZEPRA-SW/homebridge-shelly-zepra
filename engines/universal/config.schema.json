@@ -508,6 +508,20 @@
                 }
               }
             },
+            "buttonTileMode": {
+              "title": "Taster in Apple Home",
+              "type": "string",
+              "enum": [
+                "grouped",
+                "separate"
+              ],
+              "enumNames": [
+                "Gemeinsames Gerät",
+                "Einzelgerät pro Taster"
+              ],
+              "default": "grouped",
+              "description": "Ein Wechsel kann neue Raum- und Automationszuordnungen in Apple Home erfordern."
+            },
             "tileMode": {
               "title": "HomeKit-Kacheln",
               "type": "string",

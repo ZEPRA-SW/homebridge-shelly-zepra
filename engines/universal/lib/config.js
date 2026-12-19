@@ -37,6 +37,7 @@ function validate(config) {
     hardware.add(mac); if(!cloud)hostURL(d.host);
     if (d.generation !== undefined && !['auto', 'gen1', 'rpc'].includes(d.generation)) throw new Error('Ungültige Generation.');
     for(const key of ['thermostat','wallIlluminance','wallTemperature','wallHumidity','wallMotion'])if(d[key]!==undefined&&(typeof d[key]!=='boolean'||d[key]&&!/^wall(?:-x2|-xl)?$/.test(d.modelId||'')))throw new Error('Display-Funktion passt nicht zum Gerät: '+key);
+    if (d.buttonTileMode !== undefined && !['grouped', 'separate'].includes(d.buttonTileMode)) throw new Error("Taster in Apple Home: gemeinsames Gerät oder Einzelgeräte auswählen.");
     if(d.tileMode!==undefined&&!['separate','grouped'].includes(d.tileMode))throw new Error('HomeKit-Kacheln: Einzelkacheln oder Gesamtkachel auswählen.');
     for (const field of ['channels', 'inputs', 'bthome','addons']) if (d[field] !== undefined && !Array.isArray(d[field])) throw new Error(field + ' muss eine Liste sein.');
     if(d.modelId!==undefined) {

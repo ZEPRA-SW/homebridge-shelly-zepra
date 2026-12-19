@@ -63,11 +63,11 @@ function model(snap, config, now = Date.now()/1000) {
       const kelvin=s.ct ?? s.temp;
       if(finite(kelvin) && kelvin>0) values.ColorTemperature=Math.round(1e6/kelvin);
     }
-    add(c.component,c.type,values,{name:c.name || c.component, output:true, cloud:snap.cloud===true, gen:snap.gen, raw:s,options:c,fault:s.is_valid===false || !!s.errors?.length});
+    add(c.component,c.type,values,{name:Models.channelLabel(c, 'output', config.language), output:true, cloud:snap.cloud===true, gen:snap.gen, raw:s,options:c,fault:s.is_valid===false || !!s.errors?.length});
   }
   for(const i of config.inputs || []) {
     if(i.enabled===false)continue;
-    const s=map[i.component],name=i.name||i.component,invalid=!s||s.is_valid===false||!!s.errors?.length;
+    const s=map[i.component],name=Models.channelLabel(i, 'input', config.language),invalid=!s||s.is_valid===false||!!s.errors?.length;
     if(i.mode==='analog') {
       const template=Models.inputTemplates(config).find(t=>t.component===i.component&&t.analog);if(!template)continue;
       const voltage=template.unit==='V',value=voltage?s?.voltage:s?.percent;

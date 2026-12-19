@@ -5,8 +5,10 @@ const root=path.resolve(__dirname,'..'),pub=path.join(root,'homebridge-ui/public
 const M=require('../homebridge-ui/public/devices/models'),I=require('../homebridge-ui/public/devices/i18n'),Status=require('../homebridge-ui/public/devices/status');
 function configuration(language){
  const plus={id:'Keep-Plus-ID',name:'Küche “: {error}',host:'192.0.2.10',shellyDeviceId:'aabbccddee01'},pro={id:'Keep-Pro-ID',name:'Pro Kontakt Büro',host:'192.0.2.11',shellyDeviceId:'aabbccddee02'};
- M.select(plus,'plus1',language);M.select(pro,'pro2',language);
- return {platform:'ShellyUniversal',name:'UI test',language,pollInterval:20,devices:[plus,pro]};
+ const i4 = {id: 'Keep-I4-ID', name: 'i4 Küche', host: '192.0.2.12', shellyDeviceId: 'aabbccddee03'};
+ M.select(plus,'plus1',language);M.select(pro,'pro2',language);M.select(i4,'g3-i4',language);
+ Object.assign(i4.inputs[0], {mode: 'button', enabled: true, name: I.translate('Eingang {number}', language, {number: 1})});
+ return {platform:'ShellyUniversal',name:'UI test',language,pollInterval:20,devices:[plus,pro,i4]};
 }
 (async()=>{
  const server=http.createServer((req,res)=>{
@@ -76,6 +78,21 @@ function configuration(language){
    const cleaned=(await saved()).devices;
    check(cleaned.every(d=>d.addons.length===0&&d.inputs.every(i=>i.mode!=='analog'&&Number(i.component.split(':')[1])<100)),'removing add-ons removes all orphan input mappings '+language);
    check(cleaned[0].id==='Keep-Plus-ID'&&cleaned[1].id==='Keep-Pro-ID','removal preserves device IDs '+language);await page.waitForFunction(()=>!testDisabled);
+   const i4 = page.locator('.device-settings[data-device="Keep-I4-ID"]');
+   await i4.evaluate(node => node.open = true);
+   await openInputs(i4);
+   const row = i4.locator('.input-group > .row').first();
+   check(await row.getByRole('heading', {name: t('Eingang {number}',{number:0}), exact: true}).count() === 1, 'first physical input is labelled zero ' + language);
+   check(await row.getByLabel(t('Kanalname'), {exact:true}).inputValue() === t('Eingang {number}', {number:0}), 'saved legacy default name is updated ' + language);
+   const mode = row.getByLabel(t('Eingangsdarstellung') + ' *', {exact:true});
+   await mode.selectOption('state');
+   check(await i4.locator('.input-group').evaluate(node => node.open), 'input card stays open after mode changes ' + language);
+   await mode.selectOption('button');
+   const layout = i4.getByLabel(t('Taster in Apple Home'), {exact: true});
+   check(await layout.inputValue() === 'grouped', 'grouped buttons remain the default ' + language);
+   await layout.selectOption({label: t('Einzelgerät pro Taster')});
+   await page.waitForFunction(() => testSaved?.[0]?.devices[2]?.buttonTileMode === 'separate' && !testDisabled);
+   check((await saved()).devices[2].id === 'Keep-I4-ID', 'individual buttons keep the physical device ID ' + language);
    await page.close();
   }
   check(errors.length===0,JSON.stringify(errors));check(external.length===0,'all browser requests remain local');console.log(JSON.stringify({addonBrowserChecks:checks,errors}));

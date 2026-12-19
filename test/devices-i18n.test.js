@@ -34,10 +34,22 @@ test('device validation names stay literal when formatting translated errors',()
  }
 });
 test('new model templates use the chosen language and preserve existing explicit names',()=>{
- for(const [language,channel,input] of [['de','Kanal 1','Eingang 1'],['en','Channel 1','Input 1'],['fr','Canal 1','Entrée 1'],['es','Canal 1','Entrada 1']]){
+ for(const [language,channel,input] of [['de','Kanal 0','Eingang 0'],['en','Channel 0','Input 0'],['fr','Canal 0','Entrée 0'],['es','Canal 0','Entrada 0']]){
   const d={};M.select(d,'pro4pm',language);assert.equal(d.channels[0].name,channel);assert.equal(d.inputs[0].name,input);
   d.channels[0].name='Keep this name';const before=structuredClone(d);M.sync(d,false,language);assert.deepEqual(d,before);
  }
+});
+test('legacy generated labels follow physical numbers and preserve unrelated names',()=>{
+  const pro = {channels: [{component: 'switch:3', name: 'Channel 4'}, {component: 'switch:0', name: 'Kanal 1'}, {component: 'switch:2', name: 'Kanal 99'}], inputs: [{component: 'input:3', name: 'Entrée 4'}, {component: 'input:0', name: 'Tür'}, {component: 'input:100', name: 'Add-on Eingang'}]};
+  M.normalizeChannelNames(pro, 'de');
+  assert.deepEqual(pro.channels.map(c=>c.name), ['Channel 3','Kanal 0','Kanal 99']);
+  assert.deepEqual(pro.inputs.map(c=>c.name), ['Entrée 3','Tür','Add-on Eingang']);
+  M.normalizeChannelNames(pro, 'fr');
+  assert.deepEqual(pro.channels.map(c=>c.name), ['Channel 3','Kanal 0','Kanal 99']);
+  const i4 = {}; M.select(i4, 'g3-i4');
+  assert.deepEqual(i4.inputs.map(c=>c.name), ['Eingang 0','Eingang 1','Eingang 2','Eingang 3']);
+  const single = {}; M.select(single, 'plus1');
+  assert.equal(single.channels[0].name, 'Kanal 0'); assert.equal(single.inputs[0].name, 'Eingang 0');
 });
 test('generated Wall Display service suffixes translate without rewriting device/channel names',()=>{
  const snap=rpc();snap.status['temperature:0']={tC:22};snap.status['humidity:0']={rh:40};

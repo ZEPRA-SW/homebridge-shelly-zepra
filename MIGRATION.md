@@ -1,14 +1,14 @@
-# Shelly ZEPRA 2.0.2
+# Shelly ZEPRA 2.0.3
 
-Version 2.0.2 verwendet den Paketnamen `homebridge-shelly-zepra` und die Plattform `ShellyZepra` aus Version 1.2.8. Die Geräte, Apple-Home-IDs, Scenes und vorhandenen Einstellungen bleiben erhalten. Ohne neue Transportwahl laufen lokale Geräte weiter über HTTP und Cloud-Geräte über ihren Cloud-Zugang.
+Version 2.0.3 verwendet den Paketnamen `homebridge-shelly-zepra` und die Plattform `ShellyZepra` aus Version 1.2.8. Die Geräte, Apple-Home-IDs, Scenes und vorhandenen Einstellungen bleiben erhalten. Ohne neue Transportwahl laufen lokale Geräte weiter über HTTP und Cloud-Geräte über ihren Cloud-Zugang.
 
 ## Bestehende Installation aktualisieren
 
 1. Ein Homebridge-Backup erstellen. Das V2-Paket aktualisiert die bestehende ZEPRA-Installation unter demselben Namen.
-2. Das Archiv `homebridge-shelly-zepra-2.0.2.tgz` auf den Homebridge-Host kopieren und im dortigen Homebridge-Terminal installieren. Für den üblichen Installationspfad:
+2. Das Archiv `homebridge-shelly-zepra-2.0.3.tgz` auf den Homebridge-Host kopieren und im dortigen Homebridge-Terminal installieren. Für den üblichen Installationspfad:
 
    ```bash
-   npm install --prefix /var/lib/homebridge /tmp/homebridge-shelly-zepra-2.0.2.tgz
+   npm install --prefix /var/lib/homebridge /tmp/homebridge-shelly-zepra-2.0.3.tgz
    ```
 
 3. ZEPRA über Homebridge neu starten und zunächst die vorhandenen Geräte in Apple Home und im Reiter **Verbindungen** prüfen. So entsteht zunächst eine Vergleichsmessung mit den bisherigen Verbindungswegen.
@@ -17,6 +17,10 @@ Version 2.0.2 verwendet den Paketnamen `homebridge-shelly-zepra` und die Plattfo
 ## Virtuelle Schalter und Scene-Vorlagen
 
 Neue Apple-Home-Bedienelemente legst du unter **Scene → Virtuelle Schalter** an. Bereits in der Beta angelegte Einzelsteuerungen behalten ihre Kennungen und Zuordnungen. Eine kopierte Scene startet deaktiviert und erhält eine neue Kennung. Im [Leitfaden zu virtuellen Schaltern](SCENE-CONTROLS.md) stehen die unterstützten Profile und die Anforderungen an Rückmeldungen.
+
+## i4 und andere physische Taster
+
+Unter **Eingänge / i4 / Add-on → Taster in Apple Home** kannst du **Einzelgerät pro Taster** auswählen. Nach dem Wechsel können die betroffenen Taster neue Raum- und Automationszuordnungen benötigen. In Apple Home ordnest du die Szene im Zubehör unter **Einmal drücken** zu. Automatisch erzeugte Ein- und Ausgangsnamen folgen der Shelly-Komponentennummer ab null.
 
 ## WebSocket und Matter
 

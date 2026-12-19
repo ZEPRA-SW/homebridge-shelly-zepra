@@ -13,6 +13,12 @@ const {StatusStore}=require('./lib/status');
 const {bthomeStatus}=require('./lib/bthome-status');
 const {RebootScheduler}=require('./lib/reboot');
 const PLUGIN='homebridge-shelly-universal', PLATFORM='ShellyUniversal';
+const physicalInput = /^input:\d+$/;
+function separateButtonChannels(device) {
+  if (device.connection === 'cloud' || device.buttonTileMode !== 'separate') return [];
+  return (device.inputs || []).filter(input => input.enabled !== false && input.mode === 'button' && physicalInput.test(input.component)).map(input => input.component);
+}
+
 class Platform {
   constructor(log,config,api) {
     this.log=log;try{this.config=validate(config || {});}catch(error){error.message=translate(error.message,config?.language);throw error;}this.api=api;this.cache=new Map();this.units=new Map();this.running=false;this.types=types(api.hap);
@@ -29,7 +35,8 @@ class Platform {
   accessorySpecs(d) {
     if(d.homekitEnabled===false)return [];
     const thermostats=d.thermostat===true?new Set(['thermostat:0',...[...this.cache.values()].filter(a=>a.context?.deviceId===d.id&&/^thermostat:\d+$/.test(a.context.thermostatComponent||'')).map(a=>a.context.thermostatComponent)]):new Set();
-    return [{uuid:this.uuid(d)},...(d.tileMode==='grouped'?[]:(d.channels||[]).filter(c=>c.enabled!==false).map(c=>({uuid:this.channelUuid(d,c.component),channel:c.component}))),...[...thermostats].map(thermostat=>({uuid:this.thermostatUuid(d,thermostat),thermostat})),...(d.virtualComponents||[]).filter(v=>v.enabled!==false).map(v=>({uuid:this.virtualUuid(d,v.component),virtual:v.component})),...(d.bthome||[]).map(b=>({uuid:this.uuid(d,b),bluetooth:b}))];
+    const buttons = separateButtonChannels(d).map(channel => ({uuid: this.channelUuid(d, channel), channel}));
+    return [{uuid:this.uuid(d)},...buttons,...(d.tileMode==='grouped'?[]:(d.channels||[]).filter(c=>c.enabled!==false).map(c=>({uuid:this.channelUuid(d,c.component),channel:c.component}))),...[...thermostats].map(thermostat=>({uuid:this.thermostatUuid(d,thermostat),thermostat})),...(d.virtualComponents||[]).filter(v=>v.enabled!==false).map(v=>({uuid:this.virtualUuid(d,v.component),virtual:v.component})),...(d.bthome||[]).map(b=>({uuid:this.uuid(d,b),bluetooth:b}))];
   }
   launch() {
     this.running=true;
@@ -74,8 +81,14 @@ class Platform {
     });
   }
   channelName(unit,component) {
-    const c=unit.config.channels?.find(c=>c.component===component),name=typeof c?.name==='string'?c.name.trim():'';
-    return name&&!/^Kanal \d+$/.test(name)?name:unit.config.name+' '+(name||translate('Kanal {number}',this.config.language,{number:Number(component.split(':')[1])+1}));
+    const config = unit.config;
+    if (physicalInput.test(component)) {
+      const input = config.inputs?.find(candidate => candidate.component === component) ?? {component};
+      return config.name + ' ' + Models.channelLabel(input, 'input', this.config.language);
+    }
+    const output = config.channels?.find(candidate => candidate.component === component) ?? {component};
+    const label = Models.channelLabel(output, 'output', this.config.language);
+    return !output.name || /^(?:Kanal|Channel|Canal) \d+$/.test(label) ? config.name + ' ' + label : label;
   }
   getRecord(unit,b,info,channel,thermostat) {
     let record=unit.accessories.find(r=>!r.virtual&&r.bluetooth?.id===b?.id&&r.channel===channel&&r.thermostat===thermostat);
@@ -86,7 +99,7 @@ class Platform {
       return record;
     }
     const uuid=thermostat?this.thermostatUuid(unit.config,thermostat):channel?this.channelUuid(unit.config,channel):this.uuid(unit.config,b),name=thermostat?this.thermostatName(unit,thermostat):channel?this.channelName(unit,channel):b?.name||unit.config.name;
-    const c=unit.config.channels?.find(c=>c.component===channel),categories=this.api.hap.Categories,category=thermostat?categories.THERMOSTAT:channel?({light:categories.LIGHTBULB,outlet:categories.OUTLET,switch:categories.SWITCH})[c.type]:undefined;
+    const c=unit.config.channels?.find(c=>c.component===channel),categories=this.api.hap.Categories,category=thermostat?categories.THERMOSTAT:physicalInput.test(channel||'')?categories.PROGRAMMABLE_SWITCH:channel?({light:categories.LIGHTBULB,outlet:categories.OUTLET,switch:categories.SWITCH})[c.type]:undefined;
     const a=new this.api.platformAccessory(name,uuid,category);
     a.context={deviceId:unit.config.id,...(b?{bthomeId:b.id}:{}),...(channel?{channelComponent:channel}:{}),...(thermostat?{thermostatComponent:thermostat}:{})};
     const serial=info.mac||info.id||unit.config.shellyDeviceId;
@@ -112,6 +125,20 @@ class Platform {
     a.getService(this.api.hap.Service.AccessoryInformation).setCharacteristic(C.Manufacturer,'Shelly').setCharacteristic(C.Model,info.model||info.app||'Shelly Virtual').setCharacteristic(C.SerialNumber,(info.mac||unit.config.shellyDeviceId)+':'+d.key).setCharacteristic(C.FirmwareRevision,info.ver||'unknown');
     record={accessory:a,virtual:d.key,states:new Map(),offline:true,new:true};unit.accessories.push(record);this.cache.set(uuid,a);return record;
   }
+  syncButtonAccessories(unit, info, descriptors, separateButtons) {
+    for (const record of [...unit.accessories]) {
+      if (!physicalInput.test(record.channel || '') || separateButtons.has(record.channel)) continue;
+      if (!record.new) this.api.unregisterPlatformAccessories(PLUGIN, PLATFORM, [record.accessory]);
+      this.cache.delete(record.accessory.UUID);
+      unit.accessories.splice(unit.accessories.indexOf(record), 1);
+    }
+    for (const component of separateButtons) {
+      const record = this.getRecord(unit, undefined, info, component);
+      const descriptor = descriptors.find(candidate => candidate.key === component && candidate.type === 'button');
+      const button = descriptor && {...descriptor, name: this.channelName(unit, component)};
+      this.reconcile(unit, record, button ? [button] : [], !button);
+    }
+  }
   syncAccessories(unit,snap,m) {
     if(unit.config.homekitEnabled===false)return;
     unit.generation=snap.gen;
@@ -128,9 +155,11 @@ class Platform {
       else if(!thermostats.some(d=>d.key===record.thermostat))this.reconcile(unit,record,[],true);
     }
     for(const descriptor of thermostats)this.reconcile(unit,this.getRecord(unit,undefined,snap.info,undefined,descriptor.key),[descriptor]);
-    const regular=m.descriptors.filter(d=>d.type!=='thermostat'&&!d.virtual);
+    const separateButtons = new Set(separateButtonChannels(unit.config));
+    this.syncButtonAccessories(unit, snap.info, m.descriptors, separateButtons);
+    const regular=m.descriptors.filter(d=>d.type!=='thermostat'&&!d.virtual&&!separateButtons.has(d.key));
     if(unit.config.tileMode==='grouped') {
-      for(const record of [...unit.accessories])if(record.channel){if(!record.new)this.api.unregisterPlatformAccessories(PLUGIN,PLATFORM,[record.accessory]);this.cache.delete(record.accessory.UUID);unit.accessories.splice(unit.accessories.indexOf(record),1);}
+      for(const record of [...unit.accessories])if(record.channel&&!physicalInput.test(record.channel)){if(!record.new)this.api.unregisterPlatformAccessories(PLUGIN,PLATFORM,[record.accessory]);this.cache.delete(record.accessory.UUID);unit.accessories.splice(unit.accessories.indexOf(record),1);}
       const root=this.getRecord(unit,undefined,snap.info),outputs=new Set(regular.filter(d=>d.output).map(d=>d.key)),merged=new Set();
       const descriptors=regular.map(d=>{
         if(!d.output)return d;
@@ -138,19 +167,19 @@ class Platform {
         for(const meter of meters)merged.add(meter.key);
         return {...d,values:{...d.values,...Object.assign({},...meters.map(meter=>meter.values))}};
       }).filter(d=>!(d.type==='energy'&&outputs.has(this.channelOwner(unit,d.key,snap))));
-      root.splitHost=false;root.channelOwnedKeys=new Set();root.mergedEnergyKeys=merged;
+      root.separateButtonKeys=separateButtons;root.splitHost=false;root.channelOwnedKeys=new Set();root.mergedEnergyKeys=merged;
       this.reconcile(unit,root,descriptors);
       for(const b of m.bluetooth)this.reconcile(unit,this.getRecord(unit,b.config,snap.info),b.descriptors,b.fault,b.unsupportedKeys);
       return;
     }
     const groups=new Map((unit.config.channels||[]).filter(c=>c.enabled!==false).map(c=>[c.component,[]])),host=[];
-    for(const record of [...unit.accessories])if(record.channel&&!groups.has(record.channel)) {
+    for(const record of [...unit.accessories])if(record.channel&&!physicalInput.test(record.channel)&&!groups.has(record.channel)) {
       if(!record.new)this.api.unregisterPlatformAccessories(PLUGIN,PLATFORM,[record.accessory]);
       this.cache.delete(record.accessory.UUID);unit.accessories.splice(unit.accessories.indexOf(record),1);
     }
     for(const descriptor of regular){const owner=this.channelOwner(unit,descriptor.key,snap);if(owner&&groups.has(owner))groups.get(owner).push(descriptor);else if(!owner)host.push(descriptor);}
     const root=this.getRecord(unit,undefined,snap.info);
-    root.splitHost=true;root.mergedEnergyKeys=new Set();root.channelOwnedKeys=new Set(root.accessory.services.filter(s=>s.subtype?.startsWith('su:')&&this.channelOwner(unit,s.subtype.slice(3),snap)).map(s=>s.subtype.slice(3)));
+    root.separateButtonKeys=separateButtons;root.splitHost=true;root.mergedEnergyKeys=new Set();root.channelOwnedKeys=new Set(root.accessory.services.filter(s=>s.subtype?.startsWith('su:')&&this.channelOwner(unit,s.subtype.slice(3),snap)).map(s=>s.subtype.slice(3)));
     this.reconcile(unit,root,host);
     for(const [component,descriptors] of groups) {
       const record=this.getRecord(unit,undefined,snap.info,component),output=descriptors.find(d=>d.output);
@@ -165,6 +194,33 @@ class Platform {
     }
     for(const b of m.bluetooth)this.reconcile(unit,this.getRecord(unit,b.config,snap.info),b.descriptors,b.fault,b.unsupportedKeys);
   }
+  syncPhysicalButtonLabels(record) {
+    if (record.bluetooth || record.channel || record.thermostat || record.virtual) return;
+    const {Service, Characteristic} = this.api.hap;
+    const buttons = record.accessory.services.filter(service =>
+      service.UUID === Service.StatelessProgrammableSwitch.UUID && /^su:input:\d+$/.test(service.subtype || ''));
+    const subtype = 'su-input-label';
+    let label = record.accessory.getServiceById(Service.ServiceLabel, subtype);
+    if (buttons.length < 2) {
+      if (label) record.accessory.removeService(label);
+      for (const button of buttons) {
+        if (button.testCharacteristic(Characteristic.ServiceLabelIndex)) {
+          button.removeCharacteristic(button.getCharacteristic(Characteristic.ServiceLabelIndex));
+        }
+      }
+      return;
+    }
+    label ??= record.accessory.addService(new Service.ServiceLabel(undefined, subtype));
+    label.setCharacteristic(Characteristic.ServiceLabelNamespace, Characteristic.ServiceLabelNamespace.ARABIC_NUMERALS);
+    for (const linked of [...label.linkedServices]) {
+      if (!buttons.includes(linked)) label.removeLinkedService(linked);
+    }
+    for (const button of buttons) {
+      const inputNumber = Number(button.subtype.slice('su:input:'.length)) + 1;
+      button.setCharacteristic(Characteristic.ServiceLabelIndex, inputNumber);
+      label.addLinkedService(button);
+    }
+  }
   reconcile(unit,record,descriptors,fault=false,unsupportedKeys=[]) {
     const {chars,services}=this.types,C=this.api.hap.Characteristic;
     record.offline=fault;
@@ -177,7 +233,7 @@ class Platform {
         service=record.accessory.addService(new Type(d.name,subtype));
       }
       live.add(service);record.states.set(d.key,d);
-      if(d.output||d.type==='thermostat')service.setPrimaryService(true);
+      if(d.output||d.type==='thermostat'||(d.type==='button'&&record.channel===d.key))service.setPrimaryService(true);
       service.setCharacteristic(C.Name,d.name);
       if(d.type==='outlet') service.updateCharacteristic(C.OutletInUse,!!d.values.On);
       if(d.type==='button') {
@@ -191,7 +247,10 @@ class Platform {
       }
       const supported=new Set([C.Name.UUID,C.StatusFault.UUID]);
       if(d.type==='outlet') supported.add(C.OutletInUse.UUID);
-      if(d.type==='button') supported.add(C.ProgrammableSwitchEvent.UUID);
+      if (d.type === 'button') {
+        supported.add(C.ProgrammableSwitchEvent.UUID);
+        if (d.key.startsWith('input:')) supported.add(C.ServiceLabelIndex.UUID);
+      }
       for(const [key,value] of [...Object.entries(d.values),...(d.missingValues||[]).map(k=>[k,undefined])]) {
         const Char=chars[key];if(!Char)continue;supported.add(Char.UUID);
         const ch=service.testCharacteristic(Char)?service.getCharacteristic(Char):service.addCharacteristic(Char);
@@ -250,6 +309,7 @@ class Platform {
       const energyChannel=(unit.config.channels||[]).find(c=>key===c.component+':energy'||key.startsWith('meter:')&&key.split(':')[1]===c.component.split(':')[1]);
       const temperatureChannel=(unit.config.channels||[]).find(c=>key===c.component+':temperature');
       const removed=!record.bluetooth && (
+        record.separateButtonKeys?.has(key) ||
         record.splitHost&&record.channelOwnedKeys?.has(key) ||
         record.channel&&record.mergeEnergy&&key.endsWith(':energy') ||
         record.mergedEnergyKeys?.has(key) ||
@@ -267,6 +327,7 @@ class Platform {
       if(removed&&!(unit.config.connection==='cloud'&&unit.config.cloudSensors===true&&/^(temperature|humidity|motion|battery|devicepower|illuminance|contact):/.test(key))){record.accessory.removeService(service);continue;}
       for(const ch of service.characteristics) if(ch.UUID!==C.Name.UUID) ch.updateValue(this.error());
     }
+    this.syncPhysicalButtonLabels(record);
     const functional=record.accessory.services.some(s=>s.subtype?.startsWith('su:'));
     if(!record.new&&!functional){this.api.unregisterPlatformAccessories(PLUGIN,PLATFORM,[record.accessory]);record.new=true;}
     if(record.new && live.size) {this.api.registerPlatformAccessories(PLUGIN,PLATFORM,[record.accessory]);record.new=false;}
@@ -312,7 +373,9 @@ class Platform {
   }
   event(unit,event,value) {
     let record,key=event.component;
-    if(key.startsWith('input:')) record=unit.accessories.find(r=>!r.bluetooth&&!r.channel&&!r.thermostat&&!r.virtual);
+    if (key.startsWith('input:')) {
+      record = unit.accessories.find(r => r.channel === key) ?? unit.accessories.find(r => !r.bluetooth && !r.channel && !r.thermostat && !r.virtual);
+    }
     else if(/^button:2\d\d$/.test(key))record=unit.accessories.find(r=>r.virtual===key);
     else if(key.startsWith('bthomedevice:')) {record=unit.accessories.find(r=>r.bluetooth?.deviceComponent===key);key='button:'+(event.idx || 0);}
     else if(key.startsWith('bthomesensor:')) {

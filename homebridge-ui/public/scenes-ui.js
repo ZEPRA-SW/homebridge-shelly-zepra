@@ -116,11 +116,11 @@ window.ZepraSceneUi={mount({config,request,changed}){
   if(item.area==='devices'&&!item.sensorId){
    const device=(config.devices||[]).find(d=>d.id===item.deviceId);
    for(const [key,source,prefixes]of [['channels','Kanal {number}',['Kanal','Channel','Canal']],['inputs','Eingang {number}',['Eingang','Input','Entrée','Entrada']]]){
-    const index=device?.[key]?.findIndex(c=>c.component===item.component)??-1,channel=device?.[key]?.[index];if(!channel)continue;
-    const ordinal=index+1,generated=prefixes.some(prefix=>channel.name===prefix+' '+ordinal),addon=key==='inputs'&&(/^(?:input:(?:[1-9]\d{2,})|extinput:\d+)$/.test(channel.component))&&['Add-on Eingang','Add-on input','Entrée du module','Entrada del módulo'].includes(channel.name);
+    const channel=device?.[key]?.find(c=>c.component===item.component);if(!channel)continue;
+    const channelNumber=Number(channel.component.match(/:(\d+)$/)?.[1]),generated=Number.isSafeInteger(channelNumber)&&prefixes.some(prefix=>[channelNumber,channelNumber+1].some(index=>channel.name===prefix+' '+index)),addon=key==='inputs'&&(/^(?:input:(?:[1-9]\d{2,})|extinput:\d+)$/.test(channel.component))&&['Add-on Eingang','Add-on input','Entrée du module','Entrada del módulo'].includes(channel.name);
     if(!generated&&!addon)continue;
     const prefix=device.name+' ['+device.id+'] / ',segment=prefix+channel.name;
-    if(label.startsWith(segment+' · '))label=prefix+(addon?t('Add-on Eingang'):t(source,{number:number(ordinal)}))+label.slice(segment.length);
+    if(label.startsWith(segment+' · '))label=prefix+(addon?t('Add-on Eingang'):t(source,{number:number(channelNumber)}))+label.slice(segment.length);
    }
   }
   const suffix=labels[item[property]],unit=item.unit?' ('+item.unit+')':'';return suffix&&label.endsWith(' · '+suffix+unit)?label.slice(0,-suffix.length-unit.length)+t(suffix)+unit:label;

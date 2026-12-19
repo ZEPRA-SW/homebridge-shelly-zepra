@@ -6,7 +6,7 @@ Shelly ZEPRA brings supported Shelly devices and solar shading into Apple Home t
 
 **Your Shellys in your language: Deutsch · English · Français · Español.** The four languages cover the entire interface — device settings, live status, shading, Scenes, help texts and event history — with one shared language selection.
 
-**Version 2.0.2** adds configurable virtual Apple Home controls, Scene templates and a fix for stale HomeKit warnings. See the [virtual controls guide](SCENE-CONTROLS.md).
+**Version 2.0.3** adds individually named Apple Home buttons, channel names that match Shelly numbering, and an input editor that stays open while changing modes.
 
 ## Features
 
@@ -73,7 +73,7 @@ An existing ZEPRA installation can keep the same device entries, permanent IDs a
 
 Install Shelly ZEPRA through Homebridge UI. See the [installation guide](INSTALLATION.md) for npm and GitHub archive instructions. Existing installations can find upgrade details in the [migration guide](MIGRATION.md).
 
-The package is also available on [npm](https://www.npmjs.com/package/homebridge-shelly-zepra). For manual installation of this release, use `homebridge-shelly-zepra-2.0.2.tgz` from the [GitHub release assets](https://github.com/ZEPRA-SW/homebridge-shelly-zepra/releases) and follow [INSTALLATION.md](INSTALLATION.md).
+The package is also available on [npm](https://www.npmjs.com/package/homebridge-shelly-zepra). For manual installation of this release, use `homebridge-shelly-zepra-2.0.3.tgz` from the [GitHub release assets](https://github.com/ZEPRA-SW/homebridge-shelly-zepra/releases) and follow [INSTALLATION.md](INSTALLATION.md).
 
 The package has no installation hooks that enable or disable other plugins or rewrite the Homebridge configuration.
 

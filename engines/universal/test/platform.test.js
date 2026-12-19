@@ -222,3 +222,118 @@ test('poll preserves analog mode for Scenes and status while excluding failed se
  const ref={area:'devices',deviceId:d.id,component:'input:101',metric:'AnalogValue'};assert.equal(unit.sceneModel.descriptors.find(x=>x.key==='input:101').values.AnalogValue,15);assert.equal(p.statusStore.devices.get(d.id).readings.find(x=>x.component==='input:101').unit,'%');assert.equal(R.observe({devices:p},ref).value,15);
  snap.status['input:101'].errors=['read_error'];await p.poll(unit);assert.equal(unit.sceneModel.descriptors.find(x=>x.key==='input:101').fault,true);assert.ok(!p.statusStore.devices.get(d.id).readings.some(x=>x.component==='input:101'));assert.equal(R.observe({devices:p},ref),null);
 });
+
+test('i4 WebSocket buttons publish stable HomeKit labels and independently deliver each press', async t => {
+  const {EventEmitter} = require('node:events');
+  const {WebSocketHub, WebSocketDeviceClient} = require('../../../lib/transports/websocket-clients');
+  const inputs = Array.from({length: 4}, (_, id) => ({component: 'input:' + id, name: 'Eingang ' + (id + 1), mode: 'button', enabled: true}));
+  const config = {...device(), modelId: 'g3-i4', generation: 'rpc', channels: [], inputs};
+  const {p, api, unit} = setup(t, {devices: [config]});
+  const {Service, Characteristic: C} = api.hap;
+  const status = Object.fromEntries(inputs.map(({component}) => [component, {state: null}]));
+  const adapter = Object.assign(new EventEmitter(), {
+    info: {...rpc().info, profile: undefined, gen: 3}, connected: true, lastContactAt: Date.now(),
+    async connect() {}, snapshot() { return structuredClone(status); }, async rpc() { return {}; }
+  });
+  unit.client = new WebSocketDeviceClient(config, new WebSocketHub(adapter));
+  p.running = true;
+  p.units.set(config.id, unit);
+  await p.poll(unit);
+  const accessory = unit.accessories[0].accessory;
+  const label = accessory.getService(Service.ServiceLabel);
+  assert.ok(label);
+  assert.equal(await label.getCharacteristic(C.ServiceLabelNamespace).handleGetRequest(), C.ServiceLabelNamespace.ARABIC_NUMERALS);
+  const buttons = inputs.map(input => accessory.getServiceById(Service.StatelessProgrammableSwitch, 'su:' + input.component));
+  assert.deepEqual(label.linkedServices, buttons);
+  const presses = [];
+  for (const [index, button] of buttons.entries()) {
+    assert.equal(await button.getCharacteristic(C.Name).handleGetRequest(), 'Eingang ' + index);
+    assert.equal(await button.getCharacteristic(C.ServiceLabelIndex).handleGetRequest(), index + 1);
+    button.getCharacteristic(C.ProgrammableSwitchEvent).on("change", event => presses.push([index + 1, event.newValue]));
+    adapter.emit('device-event', {events: [{component: inputs[index].component, id: index, event: 'single_push', ts: 100 + index}]});
+  }
+  assert.deepEqual(presses, [[1, 0], [2, 0], [3, 0], [4, 0]]);
+
+  inputs[1].mode = 'state';
+  status[inputs[1].component].state = true;
+  inputs[2].enabled = false;
+  await p.poll(unit);
+  assert.deepEqual(label.linkedServices, [buttons[0], buttons[3]]);
+  assert.equal(await buttons[3].getCharacteristic(C.ServiceLabelIndex).handleGetRequest(), 4);
+  inputs[0].enabled = false;
+  await p.poll(unit);
+  assert.equal(accessory.getService(Service.ServiceLabel), undefined);
+  assert.equal(buttons[3].testCharacteristic(C.ServiceLabelIndex), false);
+  assert.equal(accessory.getServiceById(Service.StatelessProgrammableSwitch, 'su:input:3'), buttons[3]);
+  adapter.emit('device-event', {events: [{component: 'input:3', id: 3, event: 'single_push', ts: 105}]});
+  assert.deepEqual(presses, [[1, 0], [2, 0], [3, 0], [4, 0], [4, 0]]);
+});
+
+test('i4 individual button accessories retain their addresses and route a press only to its own accessory', async t => {
+  const inputs = Array.from({length: 4}, (_, id) => ({component: 'input:' + id, name: 'Eingang ' + (id + 1), mode: 'button', enabled: true}));
+  const configured = {...device(), id: 'kitchen-i4', name: 'i4 Küche', modelId: 'plusi4', generation: 'rpc', channels: [], inputs};
+  const {p, api, unit, records} = setup(t, {devices: [configured]});
+  const {Service, Characteristic: C} = api.hap;
+  const snapshot = rpc();
+  snapshot.status = Object.fromEntries(inputs.map(input => [input.component, {state: null}]));
+  const reconcile = platform => platform.syncAccessories(unit, snapshot, model(snapshot, configured));
+  reconcile(p);
+  const root = records.registered[0];
+  assert.equal(records.registered.length, 1);
+  assert.ok(root.getService(Service.ServiceLabel));
+
+  configured.buttonTileMode = 'separate';
+  reconcile(p);
+  assert.deepEqual(records.removed, [root]);
+  assert.equal(root.getService(Service.StatelessProgrammableSwitch), undefined);
+  assert.equal(root.getService(Service.ServiceLabel), undefined);
+  const split = records.registered.slice(1);
+  assert.equal(split.length, 4);
+  const presses = [];
+  for (const [i, accessory] of split.entries()) {
+    const component = inputs[i].component;
+    assert.equal(accessory.UUID, p.channelUuid(configured, component));
+    assert.equal(accessory.displayName, 'i4 Küche Eingang ' + i);
+    const service = accessory.getServiceById(Service.StatelessProgrammableSwitch, 'su:' + component);
+    assert.ok(service.isPrimaryService);
+    assert.equal(service.testCharacteristic(C.ServiceLabelIndex), false);
+    service.getCharacteristic(C.ProgrammableSwitchEvent).on('change', event => presses.push([i + 1, event.newValue]));
+  }
+  p.event(unit, {component: 'input:2'}, 0);
+  p.event(unit, {component: 'input:2'}, 0);
+  p.event(unit, {component: 'input:0'}, 2);
+  assert.deepEqual(presses, [[3, 0], [3, 0], [1, 2]]);
+
+  configured.inputs[0].name = 'Fenster';
+  configured.inputs.reverse();
+  const restarted = setup(t, {devices: [configured]});
+  split.forEach(accessory => restarted.p.configureAccessory(accessory));
+  restarted.p.makeClient = () => ({snapshot: async () => snapshot, subscribeEvents: () => () => {}});
+  let initialPoll;
+  const originalPoll = restarted.p.poll.bind(restarted.p);
+  restarted.p.poll = next => (initialPoll = originalPoll(next));
+  restarted.p.launch();
+  await initialPoll;
+  assert.deepEqual(restarted.records.registered, []);
+  assert.deepEqual(restarted.records.removed, []);
+  assert.equal(split[0].displayName, 'i4 Küche Fenster');
+
+  const first = configured.inputs.find(input => input.component === 'input:0');
+  first.mode = 'state';
+  snapshot.status['input:0'].state = true;
+  await restarted.p.poll(restarted.p.units.get(configured.id));
+  assert.deepEqual(restarted.records.removed, [split[0]]);
+  const newRoot = restarted.records.registered[0];
+  assert.equal(newRoot.UUID, root.UUID);
+  assert.ok(newRoot.getServiceById(Service.ContactSensor, 'su:input:0'));
+
+  configured.buttonTileMode = 'grouped';
+  await restarted.p.poll(restarted.p.units.get(configured.id));
+  assert.deepEqual(new Set(restarted.records.removed), new Set(split));
+  assert.equal(restarted.records.registered.length, 1);
+  assert.ok(newRoot.getServiceById(Service.ContactSensor, 'su:input:0'));
+  for (const component of ['input:1', 'input:2', 'input:3']) {
+    assert.ok(newRoot.getServiceById(Service.StatelessProgrammableSwitch, 'su:' + component));
+  }
+  assert.equal(newRoot.getService(Service.ServiceLabel).linkedServices.length, 3);
+});

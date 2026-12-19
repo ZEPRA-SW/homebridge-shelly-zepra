@@ -32,6 +32,7 @@
     const fail=(d,index,error)=>t('Gerät „{name}“: {error}',{name:[d.name,d.id].find(value=>typeof value==='string'&&value.trim())||'#'+(index+1),error:t(error)});
     for(const [index,d] of (cfg.devices||[]).entries()){
       if(d.rebootEnabled!==undefined&&typeof d.rebootEnabled!=='boolean'||d.rebootTime!==undefined&&!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(d.rebootTime)||d.rebootEnabled===true&&!d.rebootTime)return fail(d,index,'Neustartzeit als HH:MM eingeben.');
+      if (d.buttonTileMode !== undefined && !['grouped', 'separate'].includes(d.buttonTileMode)) return fail(d,index,"Taster in Apple Home: gemeinsames Gerät oder Einzelgeräte auswählen.");
       if(d.tileMode!==undefined&&!['separate','grouped'].includes(d.tileMode))return fail(d,index,'HomeKit-Kacheln auswählen.');
       if(d.modelId!==undefined&&(!M.get(d.modelId)||(M.get(d.modelId).cloudOnly&&d.connection!=='cloud')))return fail(d,index,'Bitte ein Shelly-Modell auswählen.');
       const cloud=d.connection==='cloud';
@@ -86,8 +87,8 @@
   function channelRows(parent,d,m){
     const templates=M.outputTemplates(d),section=el('section',undefined,'channels-section');section.append(el('h3',t('Ausgänge')));
     hint(section,t(d.tileMode==='grouped'?'Gesamtkachel: Alle Ausgänge werden in einem gemeinsamen HomeKit-Gerät mit gemeinsamer Raumzuordnung zusammengefasst.':'Einzelkacheln: Jeder aktivierte Ausgang erhält ein eigenes HomeKit-Gerät und kann einem eigenen Raum zugeordnet werden.')+' '+t('Messwerte gehören direkt zum jeweiligen Kanal; zusätzliche Watt-/kWh-Werte werden in kompatiblen Apps wie Eve gelesen.'));
-    for(const [i,c] of (d.channels||[]).entries()){
-      const cap=templates.find(x=>x.component===c.component)||{},row=card(t('Kanal {number}',{number:(m.id.startsWith('pro')||m.id==='gen1-4pro')?c.component.split(':')[1]:i+1}),'channel-settings',true);
+    for(const c of d.channels||[]){
+      const cap=templates.find(x=>x.component===c.component)||{},row=card(t('Kanal {number}',{number:c.component.split(':')[1]}),'channel-settings',true);
       const props={enabled:def('Kanal anzeigen','boolean',{default:true}),name:def('Kanalname'),type:schema.schema.properties.devices.items.properties.channels.items.properties.type};
       if(m.energy)props.showEnergy=def('Leistungs- und Energiewerte dieses Kanals anzeigen','boolean',{default:true,description:'W, kWh, V und A, soweit gemeldet. Temperatur wird separat eingestellt.'});
       if(c.type==='light'&&cap.dimmable){Object.assign(props,{minBrightness:def('Minimale Helligkeit (%)','number',{minimum:0,maximum:99,default:0}),maxBrightness:def('Maximale Helligkeit (%)','number',{minimum:1,maximum:100,default:100}),onBrightness:def('Einschalthelligkeit (%) – optional','number',{minimum:1,maximum:100,description:'Nur beim Wechsel von Aus auf Ein. Eine ausdrücklich gesetzte Dimmhelligkeit hat Vorrang. Leer: Helligkeit des Shellys beibehalten.'})});if(d.connection!=='cloud'&&m.generation==='rpc')props.transitionSeconds=def('Übergang beim Dimmen (Sekunden)','number',{minimum:0,maximum:60,default:0});}
@@ -96,14 +97,17 @@
     }
     if(!d.channels?.length)hint(section,m.meter?'Reines Messgerät: Messdienste werden aus den vorhandenen Kanal-/Phasenwerten gebildet.':'Dieses Modell hat keine konfigurierten Schaltausgänge.');parent.append(section);
   }
-  function inputRows(parent,d){
-    if(!d.inputs?.length)return;const group=card(t('Eingänge / i4 / Add-on'),'input-group');
-    for(const [i,input] of d.inputs.entries()){
+  function inputRows(parent,d,open){
+    if(!d.inputs?.length)return;const group=card(t('Eingänge / i4 / Add-on'),'input-group',open);
+    if (d.connection !== 'cloud' && d.inputs.some(input => input.enabled !== false && input.mode === 'button' && /^input:\d+$/.test(input.component))) {
+      fields(group, {properties: {buttonTileMode: schema.schema.properties.devices.items.properties.buttonTileMode}}, d);
+    }
+    for(const input of d.inputs){
       const template=M.inputTemplates(d).find(x=>x.component===input.component)||{},addon=template.addon;
-      const row=el('div',undefined,'row');row.append(el('h4',t(template.analog?'Add-on Analogeingang {number}':addon?'Add-on Eingang {number}':'Eingang {number}',{number:addon?input.component.split(':')[1]:i+1})));
+      const row=el('div',undefined,'row');row.append(el('h4',t(template.analog?'Add-on Analogeingang {number}':addon?'Add-on Eingang {number}':'Eingang {number}',{number:input.component.split(':')[1]})));
       const props={enabled:def('Eingang anzeigen','boolean',{default:false}),name:def('Kanalname'),mode:template.analog?def('Eingangsdarstellung','string',{enum:['analog'],enumNames:[t(template.unit==='V'?'Spannung (V)':'Analogwert (%)')]}):d.connection==='cloud'?def('Eingangsdarstellung','string',{enum:['state'],enumNames:['Zustand (Kontaktsensor)']}):{...schema.schema.properties.devices.items.properties.inputs.items.properties.mode,enum:['state','button'],enumNames:['Zustand (Kontaktsensor)','Tastendruck (Ereignis)']}};
       if(!template.analog&&input.mode!=='button')props.invert=def('Kontaktzustand umkehren','boolean',{default:false,description:'Tauscht Offen und Geschlossen nur im Plugin. Die Shelly-Konfiguration bleibt unverändert.'});
-      fields(row,{properties:props,required:['mode']},input,key=>{if(key==='mode'){if(input.mode!=='state')delete input.invert;render(d.id);}});group.append(row);
+      fields(row,{properties:props,required:['mode']},input,key=>{if(key==='mode'&&input.mode!=='state')delete input.invert;if(key==='mode'||key==='enabled')render(d.id);});group.append(row);
     }parent.append(group);
   }
   function extensions(parent,d,m){
@@ -188,6 +192,7 @@
   $('show-overview').addEventListener('click',()=>setView('overview'));$('show-settings').addEventListener('click',()=>setView('settings'));
   function render(openId){
     const openIds=new Set([...$('settings').querySelectorAll('details.device-settings[open]')].map(e=>e.dataset.device)),generalOpen=$('settings').querySelector('.general-settings')?.open||false;
+    const openInputs = new Set([...$('settings').querySelectorAll('details.input-group[open]')].map(group => group.closest('.device-settings')?.dataset.device));
     document.documentElement.lang=cfg.language||'de';$('settings').replaceChildren();$('page-title').textContent=t('Geräteübersicht');
     $('intro').textContent=t("Jedes Gerät ist einzeln ausklappbar. Das gewählte Shelly-Modell bestimmt die Kanäle und Eingabefelder. Änderungen unten mit dem Homebridge-Speichern-Knopf übernehmen. Keine Discovery.");
     $('order-hint').textContent=t("Reihenfolge mit den Pfeilen ändern oder am Griff ziehen. Anschließend mit Save dauerhaft speichern.");
@@ -232,7 +237,7 @@
         if(key==='tileMode'||key==='rebootEnabled')render(d.id);
       });
       if(d.connection==='cloud')hint(body,'Cloud: gemeinsame Begrenzung auf eine Anfrage pro Sekunde. Sensoren benötigen passende Daten im Cloudstatus. Thermostatsteuerung, Neustart, virtuelle Komponenten und Echtzeit-Tastendrücke sind nur lokal verfügbar. Bei Cloud-offline werden gespeicherte Daten nicht als aktuelle Messwerte angezeigt.');
-      if(m){if(m.note)hint(body,m.note);const options={};if(m.energy)options.energy=basic.energy;if(/^wall(?:-x2|-xl)?$/.test(d.modelId||'')){if(d.connection!=='cloud')options.thermostat=basic.thermostat;options.wallIlluminance=basic.wallIlluminance;if(d.modelId!=='wall-xl'){options.wallTemperature=basic.wallTemperature;options.wallHumidity=basic.wallHumidity;}options.wallMotion=basic.wallMotion;}if(Object.keys(options).length)fields(body,{properties:options},d);channelRows(body,d,m);inputRows(body,d);extensions(body,d,m);}
+      if(m){if(m.note)hint(body,m.note);const options={};if(m.energy)options.energy=basic.energy;if(/^wall(?:-x2|-xl)?$/.test(d.modelId||'')){if(d.connection!=='cloud')options.thermostat=basic.thermostat;options.wallIlluminance=basic.wallIlluminance;if(d.modelId!=='wall-xl'){options.wallTemperature=basic.wallTemperature;options.wallHumidity=basic.wallHumidity;}options.wallMotion=basic.wallMotion;}if(Object.keys(options).length)fields(body,{properties:options},d);channelRows(body,d,m);inputRows(body,d,openInputs.has(d.id));extensions(body,d,m);}
       else if(d.modelId===undefined){hint(body,'Bestehende manuelle Konfiguration bleibt unverändert nutzbar. Ein Modellwechsel ersetzt die Kanalvorlage; vorher Einstellungen prüfen.');fields(body,{properties:{channels:basic.channels,inputs:basic.inputs,bthome:basic.bthome,energy:basic.energy}},d);}
       if(m?.energy||d.energy===true){const power=card(t('Leistungsdaten'),'power-settings');hint(power,'Anzeige im Plugin, unabhängig von den HomeKit-Messwert-Häkchen. Je Kanal bzw. Phase, soweit vom Gerät gemeldet.');power.append(el('div',undefined,'power-values'));body.append(power);}
       virtualRows(body,d,m);
@@ -241,5 +246,5 @@
     $('show-settings').textContent=t('Geräte');$('show-overview').textContent=t('Statusübersicht');document.querySelector('.eyebrow').firstChild.textContent=t('Andere Shelly-Geräte').toLocaleUpperCase(locale())+' ';document.querySelector('nav').setAttribute('aria-label',t('Ansichten'));$('add-device').textContent=t('Neuer Shelly');paintStatus();setView(view);
   }
   $('settings').addEventListener('submit',e=>e.preventDefault());$('add-device').addEventListener('click',()=>{const d={id:newId(),modelId:'',name:'',host:'',shellyDeviceId:'',channels:[],inputs:[],bthome:[],addons:[]};cfg.devices??=[];cfg.devices.push(d);render(d.id);changed();});
-  (async()=>{try{[blocks,schema]=await Promise.all([homebridge.getPluginConfig(),homebridge.getPluginConfigSchema()]);cfg=blocks.find(b=>b.platform==='ShellyUniversal');if(!cfg){cfg={platform:'ShellyUniversal',name:'Shelly Universal',language:'de',pollInterval:10,devices:[]};blocks.push(cfg);}render();changed();refreshStatus();}catch{$('message').textContent=t('Konfiguration konnte nicht geladen werden.');homebridge.disableSaveButton();}})();
+  (async()=>{try{[blocks,schema]=await Promise.all([homebridge.getPluginConfig(),homebridge.getPluginConfigSchema()]);cfg=blocks.find(b=>b.platform==='ShellyUniversal');if(!cfg){cfg={platform:'ShellyUniversal',name:'Shelly Universal',language:'de',pollInterval:10,devices:[]};blocks.push(cfg);}for(const device of cfg.devices||[])M.normalizeChannelNames(device,cfg.language);render();changed();refreshStatus();}catch{$('message').textContent=t('Konfiguration konnte nicht geladen werden.');homebridge.disableSaveButton();}})();
 })();
